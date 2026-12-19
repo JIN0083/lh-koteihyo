@@ -89,7 +89,8 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='on',pin='',me='',per='day',dd=null,nk=[];
-try{pin=localStorage.getItem('lhpin')||'';me=localStorage.getItem('lhme')||''}catch(e){}
+try{pin=localStorage.getItem('lhdev')||'';me=localStorage.getItem('lhme')||''}catch(e){}
+if(!/^dev-/.test(pin)){const a=new Uint8Array(16);crypto.getRandomValues(a);pin='dev-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('lhdev',pin)}catch(e){}}
 const $=id=>document.getElementById(id),m=$('m');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pd=s=>{if(!s)return null;const[y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
@@ -104,12 +105,16 @@ const SC={'受付':'#9a9a9a','入庫待ち':'#b49a6c','入庫':'#c9a24a','部品
 function toast(t,err){const e=$('msg');e.textContent=t;e.className='msg'+(err?' err':'');e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2500)}
 const API='https://script.google.com/macros/s/AKfycbyCZjx04FKrK279SqTNrMIPXLadQ4Q5IIyCdlX_wYX-XoHdAB0T-Q1Te93D7fmV_q17/exec';
 function call(fn,args,ok,cb){m.classList.add('busy');
-  const fail=e=>{m.classList.remove('busy');const t=String(e&&e.message||e);if(/合言葉/.test(t))return askPin();toast(t,true)};
+  const fail=e=>{m.classList.remove('busy');const t=String(e&&e.message||e);if(/未申請|未承認|合言葉/.test(t))return askPin(t);toast(t,true)};
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);S=d;$('at').textContent=d.at+' 更新';if(ok)toast(ok);render()})
   .catch(()=>fail('通信できませんでした。電波を確認してください'))}
-function askPin(){m.innerHTML='<div class="card" style="--c:var(--g)"><label for="pin">合言葉を入れてください</label><input id="pin" inputmode="numeric"><div class="btns"><button class="b go" id="pinok">OK</button></div></div>';
-  $('pinok').onclick=()=>{pin=$('pin').value.trim();try{localStorage.setItem('lhpin',pin)}catch(e){}call('getData',[])}}
+function askPin(t){const wait=/未承認/.test(t);
+  m.innerHTML=wait?'<div class="card" style="--c:var(--g)"><div class="car">承認待ちです</div><p class="w">管理者がこのスマホを承認すると使えるようになります。承認されたら下のボタンを押してください。</p><div class="btns"><button class="b go" id="pinok">もう一度ひらく</button></div></div>'
+  :'<div class="card" style="--c:var(--g)"><div class="car">利用申請</div><p class="w">このスマホで工程表を使うには、管理者の承認が必要です。名前を入れて申請してください。</p><label for="pin">名前</label><input id="pin" autocomplete="name"><div class="btns"><button class="b go" id="pinok">利用申請する</button></div></div>';
+  $('pinok').onclick=()=>{if(wait)return call('getData',[]);const n=$('pin').value.trim();if(!n)return toast('名前を入れてください',true);
+    m.classList.add('busy');fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'requestAccess',args:[pin,n]})})
+    .then(r=>r.json()).then(r=>{m.classList.remove('busy');if(!r.ok)return toast(r.error,true);askPin('未承認')}).catch(()=>{m.classList.remove('busy');toast('通信できませんでした',true)})}}
 const mine=j=>!me||j.t===me;
 const lists={on:j=>j.k['入庫']&&!j.k['納車'],wait:j=>!j.k['入庫']&&!j.k['納車'],done:j=>!!j.k['納車']};
 const dateOf={'受付':'u','入庫':'i','納車':'o','請求':'b','入金':'p'};
