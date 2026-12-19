@@ -72,9 +72,9 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 .amt{display:flex;gap:8px;align-items:center;margin-top:8px}.amt input{flex:1}
 :focus-visible{outline:2px solid var(--g2);outline-offset:2px}
 #cam{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
-#cam.show{display:flex}#cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
-#cam .bar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:#000}
-#cam .bar button{font:inherit;color:var(--ink);background:none;border:1px solid var(--l);border-radius:10px;min-height:48px;padding:0 16px}
+#cam.show{display:block}#cam video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
+#cam .cbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:#000}
+#cam .cbar button{font:inherit;color:var(--ink);background:none;border:1px solid var(--l);border-radius:10px;min-height:48px;padding:0 16px}
 #cam .shut{width:76px;height:76px;border-radius:50%!important;background:#fff!important;border:6px solid var(--g)!important;padding:0!important}
 #cam .info{position:absolute;top:0;left:0;right:0;text-align:center;padding:12px;color:var(--g2);font-weight:700;background:linear-gradient(#000a,#0000)}
 #cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -85,7 +85,7 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 <main id="m"><p class="empty">読み込み中…</p></main>
 <div class="msg" id="msg"></div>
 <div id="cam"><video playsinline muted autoplay></video><div class="info" id="camInfo"></div><div class="flash"></div>
-<div class="bar"><button type="button" id="camClose">閉じる</button><button type="button" class="shut" id="camShot" aria-label="撮影"></button><button type="button" id="camFlip">切替</button></div></div>
+<div class="cbar"><button type="button" id="camClose">閉じる</button><button type="button" class="shut" id="camShot" aria-label="撮影"></button><button type="button" id="camFlip">切替</button></div></div>
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='on',pin='',me='',per='day',dd=null,nk=[];
