@@ -232,7 +232,12 @@ document.getElementById('camShot').onclick=()=>{if(!v.videoWidth)return;const k=
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addPhoto',args:[pin,t.row,t.id,d]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;S=r.data;info.textContent=t.id+'　'+n+'枚 保存しました'}).catch(e=>{info.textContent='保存できませんでした: '+e})};
 })();
-call('getData',[]);
+const qs=new URLSearchParams(location.search);
+if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連携中…</p>';
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'dbxAuth',args:[qs.get('code'),qs.get('state')]})})
+  .then(r=>r.json()).then(r=>{history.replaceState(null,'',location.pathname);m.innerHTML='<div class="card" style="--c:var(--g)"><div class="q">'+esc(r.ok?r.data.msg:r.error)+'</div></div>'})
+  .catch(()=>{m.innerHTML='<p class="empty">通信できませんでした</p>'})}
+else call('getData',[]);
 setInterval(()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new')call('getData',[])},60000);
 }
 </script></body></html>
