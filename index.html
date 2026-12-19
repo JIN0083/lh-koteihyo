@@ -218,12 +218,14 @@ let st=null,tgt=null,face='environment',n=0;
 function stop(){if(st)st.getTracks().forEach(t=>t.stop());st=null;v.srcObject=null}
 async function start(){stop();st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=st;await v.play().catch(()=>{})}
 window.openCam=async function(card){tgt={row:+card.dataset.row,id:card.dataset.id,card};n=0;
-  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return fallback();
-  try{box.classList.add('show');info.textContent=tgt.id+'　撮ると すぐ保存されます';await start()}catch(e){box.classList.remove('show');stop();fallback()}};
+  box.classList.add('show');info.textContent=tgt.id+'　カメラを起動中…';
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){info.textContent='このアプリではカメラを使えません（getUserMediaなし）。「切替」でスマホのカメラを使います';flip.textContent='カメラ';flipFb=true;return}
+  try{await start();info.textContent=tgt.id+'　撮ると すぐ保存されます';flip.textContent='切替';flipFb=false}catch(e){stop();info.textContent='カメラを起動できません（'+(e&&e.name||e)+'）。右下の「カメラ」でスマホのカメラを使えます';flip.textContent='カメラ';flipFb=true}};
 function fallback(){const i=tgt.card.querySelector('input[data-cam]');if(i)i.click()}
 function close(){box.classList.remove('show');stop();if(n)call('getData',[],n+'枚 保存しました')}
 document.getElementById('camClose').onclick=close;
-document.getElementById('camFlip').onclick=()=>{face=face==='environment'?'user':'environment';start().catch(()=>{})};
+const flip=document.getElementById('camFlip');let flipFb=false;
+flip.onclick=()=>{if(flipFb){box.classList.remove('show');return fallback()}face=face==='environment'?'user':'environment';start().catch(()=>{})};
 document.getElementById('camShot').onclick=()=>{if(!v.videoWidth)return;const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');
   c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.82);
   fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);info.textContent='保存中…';const t=tgt;
