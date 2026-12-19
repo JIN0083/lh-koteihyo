@@ -2,13 +2,16 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LH 工程表</title>
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b0b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b0b"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="工程表"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{--bg:#0b0b0b;--p:#161616;--l:#2c2c2c;--ink:#f2efe8;--mu:#a39e92;--g:#c9a24a;--g2:#e6c877;--r:#e05a4f;--wait:#e0864a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--g);padding:10px 14px 0}
 .top{display:flex;align-items:center;gap:10px}
+#inst{flex:none;font:inherit;font-size:13px;font-weight:700;color:#111;background:var(--g);border:0;border-radius:16px;padding:6px 12px;display:none}#inst.show{display:block}
+#instHelp{position:fixed;inset:0;z-index:60;background:#000c;display:none;align-items:center;justify-content:center;padding:20px}#instHelp.show{display:flex}
+#instHelp div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:18px;max-width:360px;line-height:1.7}#instHelp b{color:var(--g2)}#instHelp button{margin-top:12px;width:100%;min-height:46px;font:inherit;font-weight:700;background:var(--g);border:0;border-radius:10px}
 h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{color:var(--g)}
 .top select{width:auto;min-height:40px;font-size:15px;border-color:var(--g);color:var(--g2);font-weight:700}
 .at{color:var(--mu);font-size:11px;text-align:right}
@@ -87,9 +90,10 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 #cam .kinds button.cx{border-color:var(--l);color:var(--mu)}
 #cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
 </style></head><body>
-<header><div class="top"><h1>工程表 <span>LH</span></h1><select id="me" aria-label="表示する担当"></select></div>
+<header><div class="top"><h1>工程表 <span>LH</span></h1><button type="button" id="inst">アプリにする</button><select id="me" aria-label="表示する担当"></select></div>
 <div class="at" id="at"></div>
 <nav id="nav"></nav></header>
+<div id="instHelp"><div id="instTxt"></div></div>
 <main id="m"><p class="empty">読み込み中…</p></main>
 <div class="msg" id="msg"></div>
 <div id="cam"><video playsinline muted autoplay></video><div class="info" id="camInfo"></div><div class="flash"></div>
@@ -276,6 +280,18 @@ function mkPdf(imgs){const en=new TextEncoder(),parts=[],offs=[];let len=0;
   put(t+'trailer\n<</Size '+no+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF\n');
   const out=new Uint8Array(len);let o=0;parts.forEach(u=>{out.set(u,o);o+=u.length});return out}
 })();
+(function(){const b=document.getElementById('inst'),h=document.getElementById('instHelp'),tx=document.getElementById('instTxt'),ua=navigator.userAgent;
+const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let ev=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(app)return;b.classList.add('show');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
+addEventListener('appinstalled',()=>{b.classList.remove('show');h.classList.remove('show')});
+const ok='<button type="button" id="instOk">わかった</button>';
+b.onclick=async()=>{if(ev){ev.prompt();const r=await ev.userChoice;ev=null;if(r.outcome==='accepted')b.classList.remove('show');return}
+  let t;if(/Line\//i.test(ua))t='<b>LINEの中では入れられません</b><br>右上の「︙」から<b>「ブラウザで開く」</b>を押して、開いた画面でもう一度「アプリにする」を押してください。';
+  else if(/iPhone|iPad|iPod/i.test(ua))t='<b>iPhoneの場合</b><br>1. Safariで開く<br>2. 下の<b>共有ボタン（□に↑）</b>を押す<br>3. <b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「工程表」アイコンから開くとアプリになります。初回だけ、もう一度「利用申請」が必要です。';
+  else t='<b>Androidの場合</b><br>1. Chromeで開く<br>2. 右上の<b>「︙」</b>を押す<br>3. <b>「アプリをインストール」</b>または<b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「工程表」アイコンから開くとアプリになります。';
+  tx.innerHTML=t+ok;h.classList.add('show');document.getElementById('instOk').onclick=()=>h.classList.remove('show')}})();
 const qs=new URLSearchParams(location.search);
 if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連携中…</p>';
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'dbxAuth',args:[qs.get('code'),qs.get('state')]})})
