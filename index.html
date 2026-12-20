@@ -151,7 +151,9 @@ function card(j){
    <label>作業内容</label><textarea data-f="w">${esc(j.w)}</textarea>
    <label>メモ</label><textarea data-f="x">${esc(j.x)}</textarea>
    <div class="btns"><button class="b go sm" data-a="save" style="flex:1">保存</button></div>
-  </details></div>`}
+  </details>
+  <div class="btns"><button class="b sm" data-a="cancel" style="margin:0;flex:1;color:#ff8a8a;border-color:#7a2b2b;background:transparent">この受付を取り消す</button></div>
+  <div class="cx"></div></div>`}
 function seg(){return `<div class="seg" id="per">${[['day','1日'],['31','1か月'],['0','1か月以上']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${String(per)===v}">${l}</button>`).join('')}</div>`}
 function dayView(){
   const d=dd||T,dk=+d,ds=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
@@ -225,6 +227,9 @@ m.addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
+  if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除し、Dropboxの車フォルダ（写真・書類も）も削除します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
+  if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
+  if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
   if(a==='fold'){b.disabled=true;b.textContent='作成中…';call('makeFolder',[row,id],'Dropboxにフォルダを作りました');return}
   if(a==='save'){const w=c.querySelector('[data-f=w]').value,x=c.querySelector('[data-f=x]').value;
     call('setField',[row,id,'w',w],'',()=>call('setField',[row,id,'x',x],'保存しました'))}
