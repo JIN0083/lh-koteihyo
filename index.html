@@ -227,7 +227,7 @@ m.addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
-  if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除し、Dropboxの車フォルダ（写真・書類も）も削除します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
+  if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
   if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
   if(a==='fold'){b.disabled=true;b.textContent='作成中…';call('makeFolder',[row,id],'Dropboxにフォルダを作りました');return}
