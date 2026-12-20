@@ -50,6 +50,7 @@ button.b,select,input,textarea{font:inherit;font-size:16px;min-height:48px;borde
 button.b{cursor:pointer;flex:1;font-weight:700}
 button.go{background:var(--g);color:#111;font-weight:900;border-color:var(--g);font-size:18px}
 button.alt{border-color:var(--g);color:var(--g2)}
+button.xl{margin-left:10px;font:inherit;font-size:12px;min-height:28px;padding:0 8px;border:1px solid #5a2b2b;border-radius:4px;background:transparent;color:#d88;cursor:pointer;vertical-align:middle}
 button.sm{font-size:14px;min-height:40px;flex:none}
 label.b{border:1px solid var(--g);border-radius:6px;min-height:44px;font-weight:700}
 textarea{width:100%;padding:8px 12px;min-height:64px}
@@ -136,7 +137,8 @@ function card(j){
   const I=pd(j.i),n=I?diff(I,T):null;
   const tg=S.steps.map(s=>{const on=!!j.k[s],d=dateOf[s]&&j[dateOf[s]];return `<button class="${on?'on':''}" style="--sc:${SC[s]||'#c9a24a'}" data-tog="${esc(s)}" aria-pressed="${on}">${esc(s)}${d?`<small>${md(d)}</small>`:''}</button>`}).join('');
   return `<div class="card" style="--c:${col(j.t)}" data-row="${j.row}" data-id="${esc(j.id)}">
-  <div class="hd"><span>${esc(j.id)}　<span class="badge" style="--sc:${SC[j.s]||'#555'}">${esc(j.s)}</span></span><span class="days">${j.o?'納車 '+md(j.o):I?(n<=0?'今日入庫':'入庫'+n+'日目'):'受付 '+md(j.u)}</span></div>
+  <div class="hd"><span>${esc(j.id)}　<span class="badge" style="--sc:${SC[j.s]||'#555'}">${esc(j.s)}</span></span><span class="days">${j.o?'納車 '+md(j.o):I?(n<=0?'今日入庫':'入庫'+n+'日目'):'受付 '+md(j.u)}<button class="xl" data-a="cancel" aria-label="この受付を取り消す">取消</button></span></div>
+  <div class="cx"></div>
   <div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
   <div class="cli">${esc(j.c)}</div>
   <div class="q">${esc(j.q||'（依頼内容なし）')}</div>${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
@@ -145,15 +147,14 @@ function card(j){
   ${j.k['納車']&&!j.k['請求']?'<div class="amt"><input type="number" inputmode="numeric" data-f="y" placeholder="請求金額（円）・空でもOK"></div>':''}
   <div class="btns"><select data-f="t" aria-label="担当"><option value="">担当を選ぶ</option>${[...new Set([...S.staff,j.t].filter(Boolean))].map(s=>`<option${s===j.t?' selected':''}>${esc(s)}</option>`).join('')}</select></div>
   <div class="btns"><button class="b sm" data-a="cam" style="margin:0;color:#111;background:var(--g);border-color:var(--g);font-weight:700;flex:2">写真を撮る</button><input type="file" accept="image/*" capture="environment" data-f="photo" data-cam hidden><label class="b sm alt" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--g2);cursor:pointer;flex:1">アルバムから<input type="file" accept="image/*" multiple data-f="photo" hidden></label>${j.f?'<button class="b sm" data-a="photos" style="flex:1">写真を見る</button>':''}</div>
-  <div class="btns"><button class="b sm" data-a="doc" style="margin:0;font-weight:700;color:var(--g2);border-color:var(--g)">書類をPDF（車検証・部品伝票など）</button>${j.d?'<span class="b sm alt" style="margin:0;flex:0 0 auto;display:flex;align-items:center;color:var(--g2)">フォルダあり ✓</span>':'<button class="b sm" data-a="fold" style="margin:0;flex:0 0 auto">フォルダ作成</button>'}</div>
+  <div class="btns"><button class="b sm" data-a="doc" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">書類をPDF（車検証・部品伝票など）</button></div>
   <div class="ph"></div>
   <details><summary>作業内容・メモを書く</summary>
    <label>作業内容</label><textarea data-f="w">${esc(j.w)}</textarea>
    <label>メモ</label><textarea data-f="x">${esc(j.x)}</textarea>
    <div class="btns"><button class="b go sm" data-a="save" style="flex:1">保存</button></div>
   </details>
-  <div class="btns"><button class="b sm" data-a="cancel" style="margin:0;flex:1;color:#ff8a8a;border-color:#7a2b2b;background:transparent">この受付を取り消す</button></div>
-  <div class="cx"></div></div>`}
+</div>`}
 function seg(){return `<div class="seg" id="per">${[['day','1日'],['31','1か月'],['0','1か月以上']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${String(per)===v}">${l}</button>`).join('')}</div>`}
 function dayView(){
   const d=dd||T,dk=+d,ds=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
@@ -185,7 +186,7 @@ function newForm(){const F=S.form,cl=[...new Set(S.jobs.map(j=>j.c))].filter(Boo
  ${F.x?'<label for="nx">メモ</label><input id="nx">':''}
  ${F.photo?'<label for="np">写真（入庫時の状態など）</label><input type="file" id="np" accept="image/*" multiple style="padding-top:10px">':''}
  ${F.inNow?'<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="ni" style="width:22px;min-height:22px" checked> 今日入庫した</label>':''}
- <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="nf" style="width:22px;min-height:22px" checked> Dropboxにフォルダを作る</label>
+<p class="w" style="margin-top:10px">登録すると、Dropboxに受付月の案件フォルダ（写真フォルダ付き）を自動で作ります。</p>
  <div class="btns"><button class="b go" id="nadd">登録する</button></div></div>`}
 function nav(){const cnt=k=>S.jobs.filter(j=>mine(j)&&lists[k](j)).length;
  $('nav').innerHTML=TABS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===tab}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
@@ -207,7 +208,7 @@ function shrink(file){return new Promise((ok,ng)=>{const img=new Image(),u=URL.c
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};img.onerror=()=>ng('写真を読めませんでした');img.src=u})}
 async function upload(row,id,files){for(let i=0;i<files.length;i++){toast(`写真を送信中 ${i+1}/${files.length}`);
   const d=await shrink(files[i]);await new Promise(r=>call('addPhoto',[row,id,d],i==files.length-1?'写真を保存しました':'',x=>{S=x;r()}))}render();toast('写真を保存しました')}
-function addNew(){const v=k=>$(k)?$(k).value.trim():'';const j={c:v('nc'),n:v('nn'),m:v('nm'),q:v('nq'),t:v('nt'),x:v('nx'),inNow:$('ni')?$('ni').checked:false,fd:$('nf')?$('nf').checked:true,g:nk};
+function addNew(){const v=k=>$(k)?$(k).value.trim():'';const j={c:v('nc'),n:v('nn'),m:v('nm'),q:v('nq'),t:v('nt'),x:v('nx'),inNow:$('ni')?$('ni').checked:false,fd:true,g:nk};
   if(!j.c&&!j.n)return toast('依頼者か車番を入れてください',true);const files=$('np')?[...$('np').files]:[];
   call('addJob',[j],'',d=>{S=d;nk=[];toast(d.newId+' を登録しました'+(j.fd?'（フォルダも作成）':''));tab=j.inNow?'on':'wait';render();
    const r=S.jobs.find(x=>x.id===d.newId);if(files.length&&r)upload(r.row,r.id,files)})}
@@ -218,10 +219,10 @@ m.addEventListener('click',e=>{
   const pb=e.target.closest('#per button');if(pb){per=pb.dataset.v==='day'?'day':+pb.dataset.v;render();return}
   const db=e.target.closest('[data-day]');if(db){e.preventDefault();const v=+db.dataset.day;dd=v?new Date((dd||T).getTime()+v*DAY):null;if(dd&&+dd===+T)dd=null;render();return}
   const kb=e.target.closest('button[data-kind]');
-  if(kb&&kb.closest('.card[data-id]')){const c=kb.closest('.card'),k=kb.dataset.kind,on=kb.getAttribute('aria-pressed')!=='true';call('toggleKind',[+c.dataset.row,c.dataset.id,k,on],`${k}を${on?'オン':'オフ'}にしました`);return}
+  if(kb&&kb.closest('.card[data-id]')){const c=kb.closest('.card'),k=kb.dataset.kind,on=kb.getAttribute('aria-pressed')!=='true';kb.classList.toggle('on',on);call('toggleKind',[+c.dataset.row,c.dataset.id,k,on],`${k}を${on?'オン':'オフ'}にしました`);return}
   if(kb){const k=kb.dataset.kind;nk=nk.includes(k)?nk.filter(x=>x!==k):[...nk,k];kb.classList.toggle('on');kb.setAttribute('aria-pressed',nk.includes(k));return}
   const tb=e.target.closest('button[data-tog]');
-  if(tb){const c=tb.closest('.card'),st=tb.dataset.tog,on=tb.getAttribute('aria-pressed')!=='true',y=c.querySelector('[data-f=y]');
+  if(tb){const c=tb.closest('.card'),st=tb.dataset.tog,on=tb.getAttribute('aria-pressed')!=='true',y=c.querySelector('[data-f=y]');tb.classList.toggle('on',on);
     call('toggle',[+c.dataset.row,c.dataset.id,st,on,y?y.value:''],on?`${st}までオンにしました`:`${st}をオフにしました`);return}
   const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.card'),row=+c.dataset.row,id=c.dataset.id;
   const a=b.dataset.a;
