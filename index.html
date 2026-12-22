@@ -68,7 +68,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 .empty{color:var(--mu);text-align:center;padding:30px}
 .msg{white-space:nowrap;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--g);color:#111;font-weight:700;padding:10px 18px;border-radius:6px;display:none;z-index:9;max-width:90vw}
 .msg.err{background:var(--r);color:#fff}
-.busy{opacity:.5;pointer-events:none}
+.busy{opacity:.5;pointer-events:none}#at.sync::after{content:' ・保存中…';color:var(--g)}
 .card.new{box-shadow:0 0 0 3px var(--g),0 0 18px rgba(201,162,74,.5)}
 details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cursor:pointer;color:var(--mu);font-size:14px;min-height:36px;line-height:36px}
 .seg{display:flex;margin-bottom:10px}.seg button{flex:1;font:inherit;font-size:15px;min-height:44px;background:var(--p);color:var(--ink);border:1px solid var(--l)}.seg button+button{border-left:0}
@@ -132,6 +132,24 @@ function call(fn,args,ok,cb){m.classList.add('busy');
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);S=d;$('at').textContent=d.at+' 更新';if(ok)toast(ok);render()})
   .catch(()=>fail('通信できませんでした。電波を確認してください'))}
+// 押した結果はすぐ画面に出し、管理表への書き込みは後ろで順番に送る（画面を止めない）
+const Q=[];let qRun=false;
+const typing=()=>document.activeElement?.matches('input,textarea');
+function quick(fn,args,ok,apply){const j=S.jobs.find(x=>x.id===args[1]);if(j&&apply){apply(j);j.s=S.steps.reduce((a,s)=>j.k[s]?s:a,'')||'未受付'}
+  if(ok)toast(ok);if(!typing())render();Q.push([fn,args]);sync();setBusyDot()}
+function setBusyDot(){$('at').classList.toggle('sync',Q.length>0||qRun)}
+function sync(){if(qRun||!Q.length)return;qRun=true;const [fn,args]=Q.shift();
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
+  .then(r=>r.json()).then(r=>{qRun=false;if(!r.ok){Q.length=0;toast(r.error||'保存できませんでした',true);setBusyDot();return quiet()}
+    if(!Q.length){S=r.data;$('at').textContent=r.data.at+' 更新';if(!typing())render()}setBusyDot();sync()})
+  .catch(()=>{qRun=false;Q.unshift([fn,args]);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
+// 画面を止めずに最新の管理表を読む（1分ごと）
+function quiet(){if(qRun||Q.length)return;fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'getData',args:[pin]})})
+  .then(r=>r.json()).then(r=>{if(!r.ok||qRun||Q.length)return;S=r.data;$('at').textContent=r.data.at+' 更新';render()}).catch(()=>{})}
+function stepLocal(j,st,mode,amt){const k=S.steps.indexOf(st),td=ymd(T);j.dt=j.dt||S.steps.map(()=>'');
+  S.steps.forEach((s,i)=>{if(mode===true?(i<=k&&!j.dt[i]):mode==='back'?(i===k&&!j.dt[i]):false)j.dt[i]=td;if(mode==='back'?i>k:mode===false?i>=k:false)j.dt[i]='';
+    j.k[s]=!!j.dt[i];if(dateOf[s])j[dateOf[s]]=j.dt[i]});
+  if(st==='請求'&&mode===true&&amt!==''&&!isNaN(amt))j.y=Number(amt)}
 function askPin(t){const wait=/未承認/.test(t);
   m.innerHTML=wait?'<div class="card" style="--c:var(--g)"><div class="car">承認待ちです</div><p class="w">管理者がこのスマホを承認すると使えるようになります。承認されたら下のボタンを押してください。</p><div class="btns"><button class="b go" id="pinok">もう一度ひらく</button></div></div>'
   :'<div class="card" style="--c:var(--g)"><div class="car">利用申請</div><p class="w">このスマホで工程表を使うには、管理者の承認が必要です。名前を入れて申請してください。</p><label for="pin">名前</label><input id="pin" autocomplete="name"><div class="btns"><button class="b go" id="pinok">利用申請する</button></div></div>';
@@ -285,11 +303,14 @@ m.addEventListener('click',e=>{
   const mb=e.target.closest('[data-mon]');if(mb){const b=sm||new Date(T.getFullYear(),T.getMonth(),1);sm=new Date(b.getFullYear(),b.getMonth()+(+mb.dataset.mon),1);render();return}
   const db=e.target.closest('[data-day]');if(db){e.preventDefault();const v=+db.dataset.day;dd=v?new Date((dd||T).getTime()+v*DAY):null;if(dd&&+dd===+T)dd=null;render();return}
   const kb=e.target.closest('button[data-kind]');
-  if(kb&&kb.closest('.card[data-id]')){const c=kb.closest('.card'),k=kb.dataset.kind,on=kb.getAttribute('aria-pressed')!=='true';kb.classList.toggle('on',on);call('toggleKind',[+c.dataset.row,c.dataset.id,k,on],`${k}を${on?'オン':'オフ'}にしました`);return}
+  if(kb&&kb.closest('.card[data-id]')){const c=kb.closest('.card'),k=kb.dataset.kind,on=kb.getAttribute('aria-pressed')!=='true';quick('toggleKind',[+c.dataset.row,c.dataset.id,k,on],`${k}を${on?'オン':'オフ'}にしました`,j=>{j.g=(j.g||[]).filter(x=>x!==k);if(on)j.g.push(k);j.g=S.kinds.filter(x=>j.g.includes(x))});return}
   if(kb){const k=kb.dataset.kind;nk=nk.includes(k)?nk.filter(x=>x!==k):[...nk,k];kb.classList.toggle('on');kb.setAttribute('aria-pressed',nk.includes(k));return}
   const tb=e.target.closest('button[data-tog]');
-  if(tb){const c=tb.closest('.card'),st=tb.dataset.tog,on=tb.getAttribute('aria-pressed')!=='true',y=c.querySelector('[data-f=y]');tb.classList.toggle('on',on);
-    call('toggle',[+c.dataset.row,c.dataset.id,st,on,y?y.value:''],on?`${st}までオンにしました`:`${st}をオフにしました`);return}
+  if(tb){const c=tb.closest('.card'),st=tb.dataset.tog,j=S.jobs.find(x=>x.id===c.dataset.id),y=c.querySelector('[data-f=y]'),amt=y?y.value:'';
+    const k=S.steps.indexOf(st),later=j&&S.steps.some((s,i)=>i>k&&j.k[s]);
+    // オフの工程→そこまでオン／オンで後ろもオン→そこまで戻す（後ろを消す）／オンで一番後ろ→その工程だけオフ
+    const mode=tb.getAttribute('aria-pressed')!=='true'?true:later?'back':false;
+    quick('toggle',[+c.dataset.row,c.dataset.id,st,mode,amt],mode===true?`${st}までオンにしました`:mode==='back'?`${st}まで戻しました（後ろの工程を消しました）`:`${st}をオフにしました`,j=>stepLocal(j,st,mode,amt));return}
   const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.card'),row=+c.dataset.row,id=c.dataset.id;
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
@@ -299,12 +320,12 @@ m.addEventListener('click',e=>{
   if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
   if(a==='fold'){b.disabled=true;b.textContent='作成中…';call('makeFolder',[row,id],'Dropboxにフォルダを作りました');return}
   if(a==='save'){const w=c.querySelector('[data-f=w]').value,x=c.querySelector('[data-f=x]').value;
-    call('setField',[row,id,'w',w],'',()=>call('setField',[row,id,'x',x],'保存しました'))}
+    quick('setField',[row,id,'w',w],'',j=>j.w=w);quick('setField',[row,id,'x',x],'保存しました',j=>j.x=x)}
   if(a==='photos'){const box=c.querySelector('.ph');box.textContent='読み込み中…';
     call('getPhotos',[id],'',ps=>{box.innerHTML=ps.length?ps.map(p=>`<img src="${esc(p)}" alt="">`).join(''):'写真がありません'})}});
 m.addEventListener('change',e=>{const t=e.target,c=t.closest('.card');if(!c)return;
-  if(t.dataset.f==='t')call('setField',[+c.dataset.row,c.dataset.id,'t',t.value],'担当を変更しました');
-  if(t.dataset.f==='ie'||t.dataset.f==='ce'||t.dataset.f==='oe')call('setField',[+c.dataset.row,c.dataset.id,t.dataset.f,t.value],({ie:'入庫予定',ce:'完成予定',oe:'納車予定'})[t.dataset.f]+(t.value?'を '+md(t.value)+' にしました':'を消しました'));
+  if(t.dataset.f==='t')quick('setField',[+c.dataset.row,c.dataset.id,'t',t.value],'担当を変更しました',j=>j.t=t.value);
+  if(t.dataset.f==='ie'||t.dataset.f==='ce'||t.dataset.f==='oe')quick('setField',[+c.dataset.row,c.dataset.id,t.dataset.f,t.value],({ie:'入庫予定',ce:'完成予定',oe:'納車予定'})[t.dataset.f]+(t.value?'を '+md(t.value)+' にしました':'を消しました'),j=>j[t.dataset.f]=t.value);
   if(t.dataset.f==='photo'&&t.files.length)upload(+c.dataset.row,c.dataset.id,[...t.files])});
 (function(){const box=document.getElementById('cam'),v=box.querySelector('video'),info=document.getElementById('camInfo'),fl=box.querySelector('.flash');
 let st=null,tgt=null,face='environment',n=0,mode='photo',pages=[],warn=false;
@@ -377,6 +398,7 @@ if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連�
   .then(r=>r.json()).then(r=>{history.replaceState(null,'',location.pathname);m.innerHTML='<div class="card" style="--c:var(--g)"><div class="q">'+esc(r.ok?r.data.msg:r.error)+'</div></div>'})
   .catch(()=>{m.innerHTML='<p class="empty">通信できませんでした</p>'})}
 else call('getData',[]);
-setInterval(()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new')call('getData',[])},60000);
+setInterval(()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new')quiet()},60000);
+window.addEventListener('beforeunload',e=>{if(Q.length||qRun){e.preventDefault();e.returnValue=''}});
 }
 </script></body></html>
