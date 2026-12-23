@@ -4,7 +4,7 @@
 <title>LH 工程表</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b0b"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="工程表"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-:root{--bg:#0b0b0b;--p:#161616;--l:#2c2c2c;--ink:#f2efe8;--mu:#a39e92;--g:#d9ab2a;--g2:#ffd863;--gg:linear-gradient(135deg,#7a5410 0%,#c9921c 18%,#ffe9a0 38%,#e8b830 52%,#fff4c2 64%,#c58d18 82%,#8a5f12 100%);--gl:linear-gradient(90deg,#8a5f12,#e8b830 25%,#fff4c2 50%,#e8b830 75%,#8a5f12);--r:#e05a4f;--wait:#e0864a}
+:root{--bg:#0b0b0b;--p:#161616;--l:#2c2c2c;--ink:#f2efe8;--mu:#a39e92;--g:#d9ab2a;--g2:#ffd863;--gm:linear-gradient(135deg,#6e4a0c 0%,#c48a16 16%,#ffeaa0 34%,#fffbe6 41%,#e9b52a 54%,#fff1b8 66%,#bf8514 84%,#7c540e 100%);--gs:linear-gradient(180deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.28) 46%,rgba(255,255,255,0) 50%,rgba(0,0,0,0) 80%,rgba(80,45,0,.25) 100%);--gg:var(--gs),var(--gm);--gl:linear-gradient(90deg,#8a5f12,#e8b830 25%,#fff4c2 50%,#e8b830 75%,#8a5f12);--r:#e05a4f;--wait:#e0864a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px solid transparent;border-image:var(--gl) 1;padding:10px 14px 0}
@@ -12,7 +12,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 #inst{flex:none;font:inherit;font-size:13px;font-weight:700;color:#111;background:var(--gg);border:0;border-radius:16px;padding:6px 12px;display:none}#inst.show{display:block}
 #instHelp{position:fixed;inset:0;z-index:60;background:#000c;display:none;align-items:center;justify-content:center;padding:20px}#instHelp.show{display:flex}
 #instHelp div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:18px;max-width:360px;line-height:1.7}#instHelp b{color:var(--g2)}#instHelp button{margin-top:12px;width:100%;min-height:46px;font:inherit;font-weight:700;background:var(--gg);border:0;border-radius:10px}
-h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gg);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,200,60,.35))}
+h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gm);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,200,60,.35))}
 .top select{width:auto;min-height:40px;font-size:15px;border-color:var(--g);color:var(--g2);font-weight:700}
 .at{color:var(--mu);font-size:11px;text-align:right}
 nav{display:flex;gap:2px;overflow-x:auto;margin-top:6px}
@@ -99,7 +99,11 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 #cam .kinds button{font:inherit;font-size:18px;font-weight:700;width:min(320px,90%);min-height:54px;border-radius:10px;border:2px solid var(--g);background:#111;color:var(--ink)}
 #cam .kinds button.cx{border-color:var(--l);color:var(--mu)}
 #cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
-#fab,button.go,#inst,.seg button[aria-pressed=true],.sum span.sel,.msg{text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 3px rgba(90,55,0,.35),0 2px 10px rgba(230,175,40,.35)}
+#fab,button.go,#inst,.seg button[aria-pressed=true],.sum span.sel,.msg{text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:inset 0 2px 1px rgba(255,255,255,.9),inset 0 -3px 4px rgba(90,55,0,.45),0 0 0 1px rgba(120,80,10,.6),0 3px 14px rgba(255,190,40,.45)}
+button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
+#fab::after,button.go::after,#inst::after{content:'';position:absolute;top:-20%;left:-60%;width:35%;height:140%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.85),rgba(255,255,255,0));transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite;pointer-events:none}
+@keyframes shine{0%,60%{left:-60%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){#fab::after,button.go::after,#inst::after{animation:none;display:none}}
 </style></head><body>
 <header><div class="top"><h1>工程表 <span>LH</span></h1><button type="button" id="inst">アプリにする</button><select id="me" aria-label="表示する担当"></select></div>
 <div class="at" id="at"></div>
