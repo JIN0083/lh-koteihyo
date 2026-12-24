@@ -273,15 +273,16 @@ function newForm(){const F=S.form,cl=[...new Set(S.jobs.map(j=>j.c))].filter(Boo
 <p class="w" style="margin-top:10px">登録すると、Dropboxに受付月の案件フォルダ（写真フォルダ付き）を自動で作ります。</p>
  <div class="btns"><button class="b go" id="nadd">登録する</button></div></div>`}
 function nav(){const cnt=k=>S.jobs.filter(j=>mine(j)&&lists[k](j)).length;
- $('nav').innerHTML=TABS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===tab}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
+ $('nav').innerHTML=TABS.filter(([v])=>can(v)).map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===tab}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
 const api=(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data});
 const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPdf(){return window.mkPdf},refresh:()=>quiet(),
   receive:v=>{tab='new';render();if($('nc'))$('nc').value=v.c;if($('nn'))$('nn').value=v.n;if($('nm'))$('nm').value=v.m;scrollTo(0,0)}};// 台帳の車で受付
+const can=v=>!['book','money'].includes(v)||!!(S.see&&S.see[v]);// 見られる画面（管理表の「利用者」で決める）
 function skBar(){const a=(S.sk||[]).filter(c=>c.st!=='連絡済み');if(!a.length)return '';const o=a.filter(c=>c.d<0).length;// 車検満了日のお知らせ
-  return `<button class="b alt" data-sk style="width:100%;margin-bottom:10px;text-align:left;font-size:15px">車検が近い車 ${a.length}台${o?`<span class="late">満了日を過ぎた車 ${o}台</span>`:''}</button>`}
+  return `<button class="b alt" data-sk ${can('book')?'':'disabled'} style="width:100%;margin-bottom:10px;text-align:left;font-size:15px">車検が近い車 ${a.length}台${o?`<span class="late">満了日を過ぎた車 ${o}台</span>`:''}</button>`}
 function render(){
   $('me').innerHTML=`<option value="">全員</option>`+S.staff.map(s=>`<option${s===me?' selected':''}>${esc(s)}</option>`).join('');
-  nav();
+  if(!can(tab))tab='today';nav();
   $('fab').hidden=['new','book','money'].includes(tab);
   if(tab==='new'){m.innerHTML=newForm();$('nadd').onclick=addNew;return}
   if(tab==='book'||tab==='money'){if(window.LHBook)LHBook.show(tab,bookCtx);else m.innerHTML='<p class="empty">画面を開き直してください</p>';return}
