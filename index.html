@@ -114,6 +114,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <div class="msg" id="msg"></div>
 <div id="cam"><video playsinline muted autoplay></video><div class="info" id="camInfo"></div><div class="flash"></div>
 <div class="thumbs" id="docThumbs"></div><div class="dbar"><button type="button" id="docUndo">1枚消す</button><button type="button" id="docAlbum">アルバムから</button><button type="button" class="go" id="docSave" disabled>PDFで保存 (0)</button></div><input type="file" accept="image/*" multiple id="docFile" hidden><div class="kinds" id="docKinds"><p>書類の種類は？</p><button type="button" data-dk="車検証">車検証</button><button type="button" data-dk="部品伝票">部品伝票</button><button type="button" data-dk="見積書">見積書</button><button type="button" data-dk="請求書">請求書</button><button type="button" data-dk="その他">その他</button><button type="button" class="cx" data-dk="">やめる</button></div><div class="cbar"><button type="button" id="camClose">閉じる</button><button type="button" class="shut" id="camShot" aria-label="撮影"></button><button type="button" id="camFlip">切替</button></div></div>
+<script src="invoice.js"></script>
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=31,dd=null,nk=[],sf='',sm=null;
@@ -189,6 +190,7 @@ function card(j){
   <div class="btns"><select data-f="t" aria-label="担当"><option value="">担当を選ぶ</option>${[...new Set([...S.staff,j.t].filter(Boolean))].map(s=>`<option${s===j.t?' selected':''}>${esc(s)}</option>`).join('')}</select></div>
   <div class="btns"><button class="b sm" data-a="cam" style="margin:0;color:#111;background:var(--gg);border-color:var(--g);font-weight:700;flex:2">写真を撮る</button><input type="file" accept="image/*" capture="environment" data-f="photo" data-cam hidden><label class="b sm alt" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--g2);cursor:pointer;flex:1">アルバムから<input type="file" accept="image/*" multiple data-f="photo" hidden></label>${j.f?'<button class="b sm" data-a="photos" style="flex:1">写真を見る</button>':''}</div>
   <div class="btns"><button class="b sm" data-a="doc" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">書類をPDF（車検証・部品伝票など）</button></div>
+  <div class="btns"><button class="b sm" data-a="inv" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">請求書を作る</button></div>
   <div class="ph"></div>
   <details><summary>作業内容・メモを書く</summary>
    <label>作業内容</label><textarea data-f="w">${esc(j.w)}</textarea>
@@ -320,6 +322,9 @@ m.addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
+  if(a==='inv'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
+    openInvoice({job:{...j},today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,done:d=>{if(!Q.length&&!qRun){S=d;render()}else quiet()},
+      api:(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data})});return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
   if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
@@ -370,13 +375,14 @@ dK.onclick=e=>{const b=e.target.closest('button[data-dk]');if(!b)return;dK.class
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addDoc',args:[pin,t.row,t.id,kind,btoa(s)]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;pages=[];drawDoc();info.textContent=r.data.where+'に保存しました：'+r.data.name})
   .catch(e=>{dSave.disabled=false;info.textContent='保存できませんでした: '+e})};
-function mkPdf(imgs){const en=new TextEncoder(),parts=[],offs=[];let len=0;
+window.mkPdf=mkPdf;
+function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0;
   const put=x=>{const u=typeof x==='string'?en.encode(x):x;parts.push(u);len+=u.length};
   const obj=(no,body)=>{offs[no]=len;put(no+' 0 obj\n');body();put('\nendobj\n')};
   const N=imgs.length;put('%PDF-1.4\n');
   obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
   obj(2,()=>put('<</Type/Pages/Count '+N+'/Kids['+imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>'));
-  imgs.forEach((im,i)=>{const p=3+i*3,L=im.w>im.h,W=L?842:595,H=L?595:842,mg=14,k=Math.min((W-2*mg)/im.w,(H-2*mg)/im.h),dw=im.w*k,dh=im.h*k;
+  imgs.forEach((im,i)=>{const p=3+i*3,L=im.w>im.h,W=L?842:595,H=L?595:842,k=Math.min((W-2*mg)/im.w,(H-2*mg)/im.h),dw=im.w*k,dh=im.h*k;
     const cs='q '+dw.toFixed(2)+' 0 0 '+dh.toFixed(2)+' '+((W-dw)/2).toFixed(2)+' '+((H-dh)/2).toFixed(2)+' cm /I'+i+' Do Q';
     obj(p,()=>put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</I'+i+' '+(p+2)+' 0 R>>>>/Contents '+(p+1)+' 0 R>>'));
     obj(p+1,()=>put('<</Length '+cs.length+'>>stream\n'+cs+'\nendstream'));
