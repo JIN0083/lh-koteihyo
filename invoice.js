@@ -170,7 +170,7 @@
     el.classList.add('show'); document.body.style.overflow = 'hidden'; el.scrollTop = 0;
     el.innerHTML = '<div class="in"><div class="ih"><h2>' + W() + '</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
     try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
-      const old = st.est ? d.est : d.inv; st.src = old ? 'old' : !st.est && d.est ? 'est' : 'job';
+      const dr = d.draft && d.draft[st.est ? 'est' : 'inv'], old = dr || (st.est ? d.est : d.inv); st.src = dr ? 'draft' : old ? 'old' : !st.est && d.est ? 'est' : 'job';
       st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; st.src === 'job' ? start() : edit(); }
     catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); close(); } }
   };
@@ -180,15 +180,14 @@
   function start() {
     st.view = 'start'; st.home = 'start'; el.scrollTop = 0;
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="close">閉じる</button></div><p style="margin:12px 0 0"><b>${e_(X.job.m)} ${e_(X.job.n)}</b>　${e_(X.job.c)}</p><p class="w">${e_(X.job.w || X.job.q || '')}</p>
-      <div class="big"><button data-x="insp">車検<small>軽自動車・小型車・普通車から選ぶ</small></button><button data-x="pick">一般整備<small>前にやった作業から選ぶ。新しい作業も足せる</small></button></div>${rateF()}<p class="w">工数を入れた作業は、工数 × レートで計算します。この1枚だけに使います。</p>
+      <div class="big"><button data-x="insp">車検</button><button data-x="pick">一般整備</button></div>${rateF()}
       <div class="chips" style="margin-top:22px"><button data-x="direct">選ばずに自分で書く（板金など）</button></div></div>`;
   }
   // ===== 車検: 2年か1年 → 軽・小型・普通 =====
   function insp() {
     st.view = 'insp'; el.scrollTop = 0; st.yr = st.yr || 2;
     el.innerHTML = `<div class="in"><div class="ih"><h2>車検</h2><button class="b sm" data-x="back">もどる</button></div><div class="seg">${[2, 1].map(y => `<button data-x="yr" data-n="${y}" aria-pressed="${y === st.yr}">${y}年車検</button>`).join('')}</div>
-      <div class="big t3">${['軽自動車', '小型車', '普通車'].map(t => { const it = item(inspName(t)); return `<button data-x="type" data-n="${t}">${t}<small>${it && it.l !== '' ? yen(it.l) + '円' : '金額は次で入力'}</small></button>`; }).join('')}</div>
-      <p class="w">点検の項目、車検代行料、テスター代、印紙代・重量税・自賠責の行がまとめて入ります。点検の金額は、一度使うと次から前回の金額が入ります。</p></div>`;
+      <div class="big t3">${['軽自動車', '小型車', '普通車'].map(t => { const it = item(inspName(t)); return `<button data-x="type" data-n="${t}">${t}${it && it.l !== '' ? `<small>${yen(it.l)}円</small>` : ''}</button>`; }).join('')}</div></div>`;
   }
   const inspName = t => '車検整備（' + st.yr * 12 + 'ヵ月法定点検・' + t + '）', item = n => st.price.items.find(i => i.n === n);
   function setInsp(t) {
@@ -215,14 +214,14 @@
     const fee = (k, t) => `<h3>${t}</h3><div>${v[k].map((f, i) => `<div class="fe"><input aria-label="費用の名前" data-a="${k}" data-i="${i}" data-p="n" value="${e_(f.n)}" placeholder="名前"><input aria-label="金額" data-a="${k}" data-i="${i}" data-p="v" value="${e_(f.v)}" placeholder="円" ${N}><button class="b rm" data-x="del" data-a="${k}" data-i="${i}" aria-label="この費用を消す">✕</button></div>`).join('')}</div>
       <div class="chips">${FEES[k].map(n => `<button data-x="fee" data-a="${k}" data-n="${n}">＋ ${n}</button>`).join('')}</div>`;
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="close">閉じる</button></div>
-    <p class="w">${st.src === 'old' ? '前に保存した内容を開いています。直してもう一度保存できます。' : st.src === 'est' ? '保存してある見積書の内容から作りました。' + (X.job.y > 0 && calc(v).total !== X.job.y ? '<b style="color:#ff8a8a">管理表の請求金額（' + yen(X.job.y) + '円）と違います。</b>' : '') : '管理表の内容から作りました。金額だけでも、明細を細かく書いても作れます。'}</p>
+    ${st.src === 'draft' ? '<div class="chips"><button data-x="drop">一時保存を消して、最初から作る</button></div>' : st.src === 'est' && X.job.y > 0 && calc(v).total !== X.job.y ? '<p style="color:#ff8a8a;font-weight:700">管理表の請求金額（' + yen(X.job.y) + '円）と違います</p>' : ''}
     ${!st.est && st.eo ? `<div class="chips">${st.src === 'est' ? '<button data-x="useJob">見積書を使わず、管理表から作り直す</button>' : '<button data-x="useEst">見積書の内容に置き換える</button>'}</div>` : ''}
     <h3>宛名</h3><div style="display:grid;grid-template-columns:1fr 84px;gap:8px">${fld('h', '名前')}<div><label for="iv_k">敬称</label><select id="iv_k" data-k="k">${['様', '御中'].map(k => `<option${k === v.k ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">${fld('z', '郵便番号', 'inputmode="numeric"')}${fld('a', '住所（次から自動で入ります）')}</div>
     <div class="row2">${fld('d', st.est ? '見積日' : '請求日', 'type="date"')}${fld('due', (st.est ? '有効期限' : '支払期限') + '（なしでもOK）', 'type="date"')}</div>
     <h3>作業・部品（税抜）</h3>
     <div class="btns" style="margin:0 0 8px"><button class="b go" data-x="pick">一般整備から選ぶ</button><button class="b alt" data-x="insp">車検を入れる</button></div>
-    ${rateF()}<p class="w" style="margin-bottom:8px">工数を入れた行は、工数 × レートで技術料を計算します。レートを変えると、その行も変わります。</p>
+    ${rateF()}<div style="height:8px"></div>
     ${v.lines.map((l, i) => { const f = (p, t, o = N) => `<div><label>${t}<input data-a="lines" data-i="${i}" data-p="${p}" value="${e_(l[p])}" ${o}></label></div>`;
       return `<div class="ln"><input aria-label="作業・部品の名前" data-a="lines" data-i="${i}" data-p="n" value="${e_(l.n)}" placeholder="例：エンジンオイル交換"><div class="g">${f('q', '数量')}${f('p', '部品の単価')}${f('h', '工数', N + (st.price.rate ? '' : ' disabled'))}${f('l', '技術料')}<button class="b rm" data-x="del" data-a="lines" data-i="${i}" aria-label="この行を消す">✕</button></div></div>`; }).join('')}
     <button class="b alt" style="width:100%" data-x="line">＋ 行を足す</button>
@@ -231,13 +230,13 @@
     <div class="row2">${fld('disc', '値引き（税抜）', N)}${st.est ? '' : fld('dep', '預り金', N)}</div>
     <details${v.vin || v.km || v.sk || v.note ? ' open' : ''}><summary>車の情報・備考を直す</summary><div class="row2">${fld('car', '車名')}${fld('no', '登録番号')}</div><div class="row2">${fld('vin', '車台番号')}${fld('km', '走行距離（km）', N)}</div>
     <div class="row2">${fld('in', '入庫日', 'type="date"')}${fld('out', '納車日', 'type="date"')}</div><div class="row2">${fld('sk', '車検満了日', 'type="date"')}${fld('note', '備考')}</div></details></div>
-    <div class="bar2"><div><div class="tot" id="ivT"></div><button class="b go" data-x="view" style="flex:none">${W()}を見る</button></div></div>`;
+    <div class="bar2"><div><div class="tot" id="ivT"></div><button class="b alt" data-x="hold" style="flex:none;padding:0 12px">一時保存</button><button class="b go" data-x="view" style="flex:none;padding:0 14px">確認</button></div></div>`;
     total();
   }
   // ===== 一般整備: 前にやった作業・部品から選ぶ =====
   function pick() {
     el.innerHTML = `<div class="in"><div class="ih"><h2>一般整備から選ぶ</h2><button class="b sm" data-x="back">もどる</button></div>
-      <label for="iv_pq">名前で探す</label><input id="iv_pq" data-x="pq" autocomplete="off" placeholder="例：オイル"><div id="ivP"></div><p class="w">見積書や請求書に書いた作業は、保存すると次からここに出ます。よく使うものほど上に出ます。決まった金額は管理表の「料金表」シートで直せます。</p></div>
+      <label for="iv_pq">名前で探す</label><input id="iv_pq" data-x="pq" autocomplete="off" placeholder="例：オイル"><div id="ivP"></div></div>
       <div class="bar2"><div><div class="tot"><b id="ivN"></b></div><button class="b go" data-x="add" style="flex:none">明細に入れる</button></div></div>`;
     el.scrollTop = 0; picks();
   }
@@ -249,7 +248,7 @@
     const past = it => it.c ? it.c + '回　前回 ' + it.d.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/') + (it.b && (num(it.b.l) !== num(it.l) || num(it.b.p) !== num(it.p)) ? ' ' + [it.b.p, it.b.l].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') : '') : '';
     ['作業', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'].forEach(t => sec(t + (t === '税込の費用' ? '' : t === '非課税の諸費用' ? '' : '（税抜）'), P.items.map((it, i) => ({it, i})).filter(o => o.it.t === t && !ins(o.it.n) && nk(o.it.n).includes(q)).sort((a, b) => (b.it.c || 0) - (a.it.c || 0)).map(({it, i}) =>
       row('i' + i, it.n, [it.h !== '' ? '工数 ' + it.h : '', past(it), it.m].filter(Boolean).join('　'), [it.p, laborOf(it, rate)].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') + (it.u ? '/' + e_(it.u) : ''), it.p !== '' || it.u ? it.u : null))));
-    const nq = st.pk.q.trim(); if (nq && !P.items.some(i => nk(i.n) === q)) h += `<div class="pk" style="margin-top:14px"><button data-x="newItem"><span>＋「${e_(nq)}」を新しい作業として足す<small>金額は次の画面で入れます。保存すると、次からここに出ます</small></span></button></div>`;
+    const nq = st.pk.q.trim(); if (nq && !P.items.some(i => nk(i.n) === q)) h += `<div class="pk" style="margin-top:14px"><button data-x="newItem"><span>＋「${e_(nq)}」を新しい作業として足す</span></button></div>`;
     document.getElementById('ivP').innerHTML = h || '<p class="empty">見つかりません</p>'; document.getElementById('ivN').textContent = Object.keys(sel).length + '件';
   }
   function addPicks() {
@@ -276,19 +275,26 @@
   function preview() { const r = calc(st.v); if (r.err) { needQ(); return X.toast(r.err, true); } if (!st.v.h.trim()) return X.toast('宛名を入れてください', true); if (!st.v.d) return X.toast(st.est ? '見積日を入れてください' : '請求日を入れてください', true); if (r.pay <= 0) return X.toast('金額を入れてください', true);
     st.pages = render(st.v, st.co, X.job.id, st.est); st.view = 'pv'; el.scrollTop = 0;
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="edit">直す</button></div><div class="pv" style="margin-top:12px">${st.pages.map((p, i) => `<img alt="${W()} ${i + 1}ページ目" src="${p.toDataURL('image/jpeg', .8)}">`).join('')}</div>
-    ${st.est ? '<p class="w">見積書は車のフォルダに入れるだけで、管理表の請求金額と進捗は変わりません。</p>' : `<label class="ck"><input type="checkbox" data-x="mark"${st.mark ? ' checked' : ''}> 進捗を「請求」まで進める</label><p class="w">外すと、請求金額だけを管理表に入れます。</p>`}</div>
+    ${st.est ? '' : `<label class="ck"><input type="checkbox" data-x="mark"${st.mark ? ' checked' : ''}> 進捗を「請求」まで進める</label>`}</div>
     <div class="bar2"><div><div class="tot"><b>¥${yen(r.pay)}</b></div><button class="b go" data-x="save" style="flex:none">PDFで保存</button></div></div>`; }
   function pack(pages, mkPdf) {
     const pg = pages.map(p => { const bin = atob(p.toDataURL('image/jpeg', .9).split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return {b: u, w: p.width, h: p.height}; });
     const pdf = mkPdf(pg, 0); let s = ''; for (let i = 0; i < pdf.length; i += 32768) s += String.fromCharCode.apply(null, pdf.subarray(i, i + 32768));
     return {pdf, b64: btoa(s)};
   }
+  /** 一時保存: PDFは作らず、書きかけの内容だけを置く。次に開くと続きから */
+  async function hold(b) {
+    const me = st, js = JSON.stringify(st.v); b.disabled = true; b.textContent = '保存中…';
+    try { await X.api('saveDraft', [X.job.id, st.est, JSON.parse(js)]); if (X.held) X.held(true); if (st === me) { st.dirty = JSON.stringify(st.v) !== js; st.warn = false; } X.toast('一時保存しました'); }
+    catch (e) { X.toast('一時保存できませんでした: ' + (e && e.message || e), true); }
+    b.disabled = false; b.textContent = '一時保存';
+  }
   async function save(b) {
     b.disabled = true; b.textContent = '保存中…'; const me = st, r = calc(st.v);
     try {
       const {pdf, b64} = pack(st.pages, X.mkPdf);
       const d = await X.api('saveInv', [X.job.row, X.job.id, {est: st.est, v: st.v, c: X.job.c, base: r.base, tax: r.tax, nt: r.nt, total: r.total, pay: r.pay, mark: st.mark}, b64]);
-      if (d.data) X.done(d.data); if (st !== me) return; st.dirty = false; st.file = new File([pdf], d.name, {type: 'application/pdf'}); const url = URL.createObjectURL(st.file);
+      if (d.data) X.done(d.data); if (X.held) X.held(false); if (st !== me) return; st.dirty = false; st.file = new File([pdf], d.name, {type: 'application/pdf'}); const url = URL.createObjectURL(st.file);
       const share = navigator.canShare && navigator.canShare({files: [st.file]});
       el.innerHTML = `<div class="in"><div class="ih"><h2>保存しました</h2><button class="b sm" data-x="close">閉じる</button></div><p>${e_(d.where)}の車のフォルダに入れました。</p><p class="w" style="word-break:break-all">${e_(d.name)}</p>
         <div class="btns">${share ? '<button class="b go" data-x="share">お客様に送る（LINE・メールなど）</button>' : ''}<a class="b alt" style="display:flex;align-items:center;justify-content:center;flex:1;min-height:48px;border:1px solid var(--g);border-radius:6px;color:var(--g2);font-weight:700;text-decoration:none" href="${url}" download="${e_(d.name)}">PDFをこの端末に保存</a></div>${st.est ? '<button class="b alt" style="width:100%;margin-top:10px" data-x="toInv">この内容で請求書を作る</button>' : ''}</div>`;
@@ -301,7 +307,8 @@
     if (d.x === 'share') return navigator.share({files: [st.file], title: W()}).catch(() => {});
     if (d.x === 'toInv') return window.openInvoice({...X, est: false});
     if (d.x === 'insp') { st.top = el.scrollTop; return insp(); } if (d.x === 'yr') { st.yr = +d.n; return insp(); } if (d.x === 'type') return setInsp(d.n);
-    if (d.x === 'direct') return edit();
+    if (d.x === 'direct') return edit(); if (d.x === 'hold') return hold(b);
+    if (d.x === 'drop') { if (!st.drop) { st.drop = 1; b.textContent = 'もう一度押すと消します'; return; } b.disabled = true; const x = X; return void X.api('saveDraft', [X.job.id, st.est, null]).then(() => { if (x.held) x.held(false); window.openInvoice(x); }).catch(e => { b.disabled = false; X.toast(String(e && e.message || e), true); }); }
     if (d.x === 'newItem') { unAuto(v); v.cat = v.cat || '一般整備'; v.lines = v.lines.filter(l => String(l.n).trim() || num(l.p) || num(l.l)); v.lines.push({n: st.pk.q.trim(), q: '', p: '', l: '?'}); st.dirty = true; if (Object.keys(st.pk.sel).length) return addPicks(); edit(); return needQ(); }
     if (d.x === 'pick') { st.pk = {q: '', sel: {}}; st.top = el.scrollTop; st.price.items.forEach((it, i) => { if (v.lines.some(l => l.n === it.n && !num(l.p) && !num(l.l)) && it.t === '作業') st.pk.sel['i' + i] = it.p !== '' ? '1' : ''; }); return pick(); }
     if (d.x === 'pk') { const k = d.n; if (k in st.pk.sel) delete st.pk.sel[k]; else { const it = k[0] === 'i' && st.price.items[+k.slice(1)]; st.pk.sel[k] = it && it.p !== '' && !it.u ? '1' : ''; } picks(); const i = el.querySelector(`[data-pn="${k}"]`); if (i && !i.value) i.focus(); return; }

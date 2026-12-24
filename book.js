@@ -34,8 +34,8 @@
     const q = nk(V.q), hit = o => nk(Object.values(o).join(' ')).includes(q), L = document.getElementById('bkL');
     if (V.k === 'clients') { L.innerHTML = '<div style="height:8px"></div>' + (D.clients.map((c, i) => hit(c) ? `<div class="r"><button class="i" data-bk="cli" data-i="${i}"><b>${e_(c.c)}</b> ${e_(c.k)}<small>車 ${D.cars.filter(a => nk(a.c) === nk(c.c)).length}台${c.tel ? '　' + e_(c.tel) : ''}</small></button></div>` : '').join('') || '<p class="empty">見つかりません</p>'); return; }
     const row = ({c, i}) => `<div class="r" style="--c:${c.sk && c.st !== '知らせない' && -day(c.sk) <= 60 ? (day(c.sk) > 0 ? '#c0392b' : '#e0864a') : 'var(--l)'}"><button class="i" data-bk="car" data-i="${i}"><b>${e_(c.m || '車名なし')}</b> ${e_(c.no)}<small>${e_(c.c)}</small>${sk(c)}</button></div>`;
-    const a = D.cars.map((c, i) => ({c, i})).filter(o => hit(o.c)).sort((x, y) => (x.c.sk || '9').localeCompare(y.c.sk || '9')), near = a.filter(o => o.c.sk && o.c.st !== '知らせない' && -day(o.c.sk) <= 60), rest = a.filter(o => !near.includes(o));
-    L.innerHTML = (near.length ? `<h3>車検が近い車・過ぎた車（${near.length}）</h3>` + near.map(row).join('') : '') + (rest.length ? `<h3>${near.length ? 'そのほか' : '車'}（満了日の早い順）</h3>` + rest.map(row).join('') : '') || '<p class="empty">見つかりません</p>';
+    const a = D.cars.map((c, i) => ({c, i})).filter(o => hit(o.c)).sort((x, y) => (x.c.sk || '9').localeCompare(y.c.sk || '9')), near = a.filter(o => o.c.sk && o.c.st !== '知らせない' && -day(o.c.sk) <= 60), no = a.filter(o => !o.c.sk && o.c.st !== '知らせない'), rest = a.filter(o => !near.includes(o) && !no.includes(o));
+    L.innerHTML = (near.length ? `<h3>車検が近い車・過ぎた車（${near.length}）</h3>` + near.map(row).join('') : '') + (no.length ? `<h3>満了日がまだ入っていない車（${no.length}）</h3>` + no.map(row).join('') : '') + (rest.length ? `<h3>${near.length || no.length ? 'そのほか' : '車'}（満了日の早い順）</h3>` + rest.map(row).join('') : '') || '<p class="empty">見つかりません</p>';
   }
   const f = (o, k, l, a = '') => `<div><label for="bk_${k}">${l}</label><input id="bk_${k}" data-f="${k}" value="${e_(o[k])}" autocomplete="off" ${a} style="width:100%"></div>`;
   const top = t => `<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0;font-size:20px">${t}</h2><button class="b sm" data-bk="back" style="flex:none">もどる</button></div>`;
@@ -45,7 +45,7 @@
     <div class="row2">${f(o, 'sk', '車検満了日', 'type="date"')}<div><label for="bk_st">お知らせ</label><select id="bk_st" data-f="st" style="width:100%">${D.st.map(s => `<option value="${s}"${s === o.st ? ' selected' : ''}>${s || '知らせる'}</option>`).join('')}</select></div></div>
     <div class="row2">${f(o, 'vin', '車台番号')}${f(o, 'fr', '初度登録')}</div><div class="row2">${f(o, 'km', '走行距離', 'inputmode="numeric"')}${f(o, 'x', 'メモ')}</div>
     <div class="btns"><button class="b go" data-bk="saveCar">保存</button>${o.row ? '<button class="b alt" data-bk="recv">この車で受付</button>' : ''}</div>
-    ${o.row ? `<h3>整備履歴（${h.length}件）</h3>${h.map(j => `<div class="hi"><b>${md(j.i || j.u)}</b>　${e_(j.id)}${j.y != null ? `<span style="float:right">¥${yen(j.y)}</span>` : ''}<div>${e_(j.w || j.q || '（内容なし）')}</div></div>`).join('') || '<p class="w">この車の受付はまだありません。</p>'}<p class="w">管理表から、番号と「お客様か車名」が同じ受付を集めています。</p>` : ''}`;
+    ${o.row ? `<h3>整備履歴（${h.length}件）</h3>${h.map(j => `<div class="hi"><b>${md(j.i || j.u)}</b>　${e_(j.id)}${j.y != null ? `<span style="float:right">¥${yen(j.y)}</span>` : ''}<div>${e_(j.w || j.q || '（内容なし）')}</div></div>`).join('') || '<p class="w">この車の受付はまだありません。</p>'}` : ''}`;
   }
   function cliForm() {
     const o = V.cli, cs = o.row ? D.cars.map((c, i) => ({c, i})).filter(a => nk(a.c.c) === nk(o.c)) : [], un = o.row ? D.jobs.filter(j => nk(j.c) === nk(o.c) && j.kb && !j.kp) : [];
@@ -63,7 +63,6 @@
     const n = k => D.jobs.filter(j => k === 'pay' ? j.kb && !j.kp : j.ko && !j.kb && !j.kp).length;
     el.innerHTML = `<div class="seg">${[['pay', '入金待ち ' + n('pay')], ['bill', '未請求 ' + n('bill')]].map(([k, l]) => `<button data-bk="k" data-v="${k}" aria-pressed="${V.k === k}">${l}</button>`).join('')}</div>
     <div class="sum"><span>${V.k === 'pay' ? '入金待ち' : '未請求'}の合計 <b>¥${yen(total(js))}</b></span>${js.some(j => j.y == null) ? `<span class="r">金額なし <b>${js.filter(j => j.y == null).length}件</b></span>` : ''}</div>
-    <p class="w" style="margin:-4px 0 0">${V.k === 'pay' ? '請求が済んで、まだ入金になっていない車です。' : '納車が済んで、まだ請求していない車です。'}</p>
     ${[...g.values()].sort((a, b) => total(b) - total(a)).map(a => { a.sort((x, y) => (x.b || x.o || x.u).localeCompare(y.b || y.o || y.u)); return `<h3 style="display:flex;align-items:center;gap:8px"><span style="flex:1">${e_(a[0].c || '依頼者なし')}　¥${yen(total(a))}（${a.length}件）</span><button class="b sm" data-bk="all" data-c="${e_(nk(a[0].c))}" style="flex:none">全部選ぶ</button></h3>` + a.map(j => { const d = V.k === 'pay' ? j.b : j.o, n = d ? day(d) : 0;
       return `<div class="r"><label class="ck"><input type="checkbox" data-s="${e_(j.id)}"${V.sel[j.id] ? ' checked' : ''}><span><b>${e_(j.m || j.n || '車番なし')}</b> ${j.m ? e_(j.n) : ''}<small>${e_(j.id)}　${d ? (V.k === 'pay' ? '請求 ' : '納車 ') + md(d) + (n > 0 ? `<span class="${n > 30 ? 'bad' : ''}">（${n}日前）</span>` : '') : '日付なし'}</small></span><b class="${j.y == null ? 'bad' : ''}">${j.y == null ? '金額なし' : '¥' + yen(j.y)}</b></label></div>`; }).join(''); }).join('') || '<p class="empty">ありません</p>'}
     <div class="act" id="bkA"></div>`; act();
@@ -76,17 +75,17 @@
     go({sum: {h: c.c, k: c.k || '様', z: c.z, a: c.a, d: X.today, due: '', note: '', lines: [], cars: a.map(j => ({id: j.id, car: j.m, no: j.n, w: j.w || j.q, y: j.y == null ? '' : String(j.y), nt: j.nt == null ? '' : String(j.nt), known: j.nt != null}))}, pages: null});
   }
   function sumForm() {
-    const v = V.sum, unk = v.cars.some(c => !c.known);
+    const v = V.sum;
     el.innerHTML = `${top('まとめ請求書 ' + e_(D.no))}<div style="display:grid;grid-template-columns:1fr 90px;gap:8px">${f(v, 'h', '宛名')}<div><label for="bk_k">敬称</label><select id="bk_k" data-f="k" style="width:100%">${['様', '御中'].map(k => `<option${k === v.k ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>
     <div class="row2">${f(v, 'z', '郵便番号', 'inputmode="numeric"')}${f(v, 'a', '住所')}</div><div class="row2">${f(v, 'd', '請求日', 'type="date"')}${f(v, 'due', '支払期限（なしでもOK）', 'type="date"')}</div>${f(v, 'note', '備考')}
-    <h3>車ごとの金額（${v.cars.length}台）</h3>${unk ? '<p class="w">「うち非課税」は、重量税・自賠責・印紙代の合計です。車検の車は確認してください。空なら全部が課税になります。</p>' : ''}
-    ${v.cars.map((c, i) => `<div class="hi"><b>${e_(c.car || c.no)}</b> ${c.car ? e_(c.no) : ''}　<span class="w">${e_(c.id)}</span><div class="w">${e_(c.w)}</div><div class="row2"><div><label for="bs_y${i}">金額（税込）</label><input id="bs_y${i}" data-ci="${i}" data-cp="y" value="${e_(c.y)}" inputmode="numeric" autocomplete="off" style="width:100%"></div><div><label for="bs_n${i}">うち非課税</label><input id="bs_n${i}" data-ci="${i}" data-cp="nt" value="${e_(c.nt)}" inputmode="numeric" autocomplete="off" style="width:100%"></div></div></div>`).join('')}
+    <h3>車ごとの金額（${v.cars.length}台）</h3>
+    ${v.cars.map((c, i) => `<div class="hi"><b>${e_(c.car || c.no)}</b> ${c.car ? e_(c.no) : ''}　<span class="w">${e_(c.id)}</span><div class="w">${e_(c.w)}</div><div class="row2"><div><label for="bs_y${i}">金額（税込）</label><input id="bs_y${i}" data-ci="${i}" data-cp="y" value="${e_(c.y)}" inputmode="numeric" autocomplete="off" style="width:100%"></div><div><label for="bs_n${i}">うち非課税（重量税・自賠責・印紙）</label><input id="bs_n${i}" data-ci="${i}" data-cp="nt" value="${e_(c.nt)}" inputmode="numeric" autocomplete="off" style="width:100%"></div></div></div>`).join('')}
     <div class="act"><div id="bkT"></div><div class="btns" style="margin-top:6px"><button class="b go" data-bk="view">請求書を見る</button></div></div>`; sumTotal();
   }
   function sumTotal() { const r = LI.calc(V.sum); document.getElementById('bkT').innerHTML = r.err ? `<b class="bad">${e_(r.err)}</b>` : `<b style="font-size:20px">¥${yen(r.total)}</b>　<span class="w">うち消費税 ${yen(r.tax)}${r.nt ? '　非課税 ' + yen(r.nt) : ''}</span>`; }
   function sumView() {
     el.innerHTML = `${top('まとめ請求書 ' + e_(D.no))}<div class="pv" style="margin-top:12px">${V.pages.map((p, i) => `<img alt="まとめ請求書 ${i + 1}ページ目" src="${p.toDataURL('image/jpeg', .8)}">`).join('')}</div>
-    <p class="w">保存すると、${V.sum.cars.length}台すべての請求金額を管理表に入れ、進捗を「請求」まで進めます。</p><div class="act"><button class="b go" style="width:100%" data-bk="saveSum">PDFで保存</button></div>`;
+    <div class="act"><button class="b go" style="width:100%" data-bk="saveSum">PDFで保存</button></div>`;
   }
   async function saveSum(b) {
     const v = JSON.parse(JSON.stringify(V.sum)); v.cars.forEach(c => { c.y = num(c.y); c.nt = num(c.nt); });
