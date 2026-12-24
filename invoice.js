@@ -29,6 +29,7 @@
     if (ti) { r.inc = r.base + r.tax + ti; r.tax = Math.round(r.inc / 11); r.base = r.inc - r.tax; }
     r.total = r.base + r.tax + nt; r.dep = Math.round(num(v.dep)); r.pay = r.total - r.dep;
     const q = (v.lines || []).find(l => String(l.q ?? '').includes('?')); if (q) r.err = '「' + q.n + '」の数量を入れてください'; // 料金表から入れた「L」などの部品
+    const l0 = (v.lines || []).find(l => String(l.l ?? '').includes('?')); if (l0) r.err = '「' + l0.n + '」の金額を入れてください'; // 金額が決まっていない板金塗装の項目
     if (!r.err && r.pay < 0) r.err = '預り金が合計より大きくなっています';
     return r;
   }
@@ -41,9 +42,9 @@
     q = String(q ?? '').trim(); const fee = {'課税の諸費用': 'tx', '税込の費用': 'ti', '非課税の諸費用': 'nt'}[it.t];
     if (fee) v[fee].push({n: it.n + (it.u ? '（' + num(q) + it.u + '）' : ''), v: String(Math.round(num(it.l) * (it.u ? num(q) : 1)))});
     else if (it.t === '値引き') { v.lines.push({n: it.n + (it.u ? ' ' + num(q) + it.u : ''), q: '', p: '', l: ''}); v.disc = String(num(v.disc) + Math.round(num(it.l) * (it.u ? num(q) : 1))); }
-    else v.lines.push({n: it.n, q: it.p !== '' ? (q || (it.u ? '?' : '1')) : '', p: String(it.p), l: String(it.l), h: it.h !== '' && num(it.l) === Math.round(num(it.h) * rate) ? String(it.h) : ''});
+    else v.lines.push({n: it.n, q: it.p !== '' ? (q || (it.u ? '?' : '1')) : '', p: String(it.p), l: it.t === '板金塗装' && it.l === '' ? '?' : String(it.l), h: it.h !== '' && num(it.l) === Math.round(num(it.h) * rate) ? String(it.h) : ''});
   }
-  function putSet(v, s, price) { s.items.forEach(x => { const it = price.items.find(i => i.n === x.n && (i.t === '作業' || i.t === '部品')); put(v, it || {t: '作業', n: x.n, h: '', l: '', p: '', u: ''}, x.q, price.rate); }); }
+  function putSet(v, s, price) { s.items.forEach(x => { const it = price.items.find(i => i.n === x.n && ['作業', '板金塗装', '部品'].includes(i.t)); put(v, it || {t: '作業', n: x.n, h: '', l: '', p: '', u: ''}, x.q, price.rate); }); }
 
   /** 管理表の内容から最初の形を作る。金額（税込）が入っていれば、それに合う1行を作る */
   function draft(j, addr, today, car) {
@@ -209,7 +210,7 @@
     const row = (k, n, sub, pr, unit) => `<div class="pk"><button data-x="pk" data-n="${k}" aria-pressed="${k in sel}"><span>${k in sel ? '✓ ' : ''}${e_(n)}${sub ? `<small>${e_(sub)}</small>` : ''}</span><b>${pr}</b></button>${k in sel && unit !== null ? `<label><input data-pn="${k}" aria-label="${e_(n)}の数量" value="${e_(sel[k])}" placeholder="数量" ${N}>${e_(unit)}</label>` : ''}</div>`;
     let h = ''; const sec = (t, a) => { if (a.length) h += `<h3>${t}</h3>` + a.join(''); };
     sec('セット', P.sets.map((s, i) => nk(s.n + s.items.map(x => x.n).join()).includes(q) ? row('s' + i, s.n, s.items.map(x => x.n).join('、').slice(0, 60) + '…', s.items.length + '項目', null) : '').filter(Boolean));
-    ['作業', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'].forEach(t => sec(t + (t === '税込の費用' ? '' : t === '非課税の諸費用' ? '' : '（税抜）'), P.items.map((it, i) => it.t === t && nk(it.n).includes(q) ?
+    ['作業', '板金塗装', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'].forEach(t => sec(t + (t === '税込の費用' ? '' : t === '非課税の諸費用' ? '' : '（税抜）'), P.items.map((it, i) => it.t === t && nk(it.n).includes(q) ?
       row('i' + i, it.n, [it.h !== '' ? '工数 ' + it.h : '', it.m].filter(Boolean).join('　'), [it.p, it.l].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') + (it.u ? '/' + e_(it.u) : ''), it.p !== '' || it.u ? it.u : null) : '').filter(Boolean)));
     document.getElementById('ivP').innerHTML = h || '<p class="empty">見つかりません</p>'; document.getElementById('ivN').textContent = Object.keys(sel).length + '件';
   }
@@ -228,7 +229,7 @@
     st.dirty = true; edit(); el.scrollTop = st.top; X.toast(msg);
     needQ();
   }
-  function needQ() { const i = st.v.lines.findIndex(l => String(l.q ?? '').includes('?')); if (i >= 0) { const b = el.querySelector(`[data-a=lines][data-i="${i}"][data-p=q]`); b.focus(); b.select(); } }
+  function needQ() { const no = p => st.v.lines.findIndex(l => String(l[p] ?? '').includes('?')), p = no('q') >= 0 ? 'q' : 'l', i = no(p); if (i >= 0) { const b = el.querySelector(`[data-a=lines][data-i="${i}"][data-p=${p}]`); b.focus(); b.select(); } }
   function total() { const r = calc(st.v), t = document.getElementById('ivT'); if (!t) return; t.classList.toggle('bad', !!r.err);
     t.innerHTML = r.err ? e_(r.err) : `税抜 ${yen(r.base)}　税 ${yen(r.tax)}${r.nt ? '　非課税 ' + yen(r.nt) : ''}${r.disc ? '　値引き ' + yen(r.disc) : ''}<b>¥${yen(r.pay)}</b>`; }
   function input(e) { const t = e.target, d = t.dataset; if (!st) return; if (d.x === 'mark') { st.mark = t.checked; return; } if (d.x === 'pq') { st.pk.q = t.value; return picks(); } if (d.pn) { st.pk.sel[d.pn] = t.value; return; }
