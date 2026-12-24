@@ -8,19 +8,21 @@
 
   /** 金額の計算。消費税は請求書1枚につき1回だけ四捨五入。target（税込合計）があるときは差額を値引きにして、ぴったり合わせる */
   function calc(v) {
-    const pt = sum(v.lines, parts), lb = sum(v.lines, l => num(l.l)), tx = sum(v.tx, x => num(x.v)), nt = sum(v.nt, x => num(x.v));
-    const sub = pt + lb + tx, r = {pt, lb, tx, nt, sub, err: ''};
+    const pt = sum(v.lines, parts), lb = sum(v.lines, l => num(l.l)), tx = sum(v.tx, x => num(x.v)), nt = sum(v.nt, x => num(x.v)), ti = sum(v.ti, x => num(x.v)); // ti: 税込で決まっている費用（JAF基準のレッカー代など）
+    const sub = pt + lb + tx, r = {pt, lb, tx, nt, ti, sub, err: ''};
     if (String(v.target ?? '').trim() !== '') {
-      const inc = Math.round(num(v.target)) - nt;
+      const inc = Math.round(num(v.target)) - nt - ti;
       if (sub + Math.round(sub / 10) === inc) { r.disc = 0; r.base = sub; }
       else { r.tax = Math.round(inc / 11); r.base = inc - r.tax; r.disc = sub - r.base; }
-      if (inc < 0) r.err = '税込合計が、非課税の費用より小さくなっています';
-      else if (r.disc < 0) r.err = '明細の合計（税込 ' + yen(sub + Math.round(sub / 10) + nt) + '円）が、合わせたい金額より小さくなっています';
+      if (inc < 0) r.err = '税込合計が、非課税と税込の費用より小さくなっています';
+      else if (r.disc < 0) r.err = '明細の合計（税込 ' + yen(sub + Math.round(sub / 10) + nt + ti) + '円）が、合わせたい金額より小さくなっています';
     } else {
       r.disc = Math.round(num(v.disc)); r.base = sub - r.disc;
       if (r.base < 0) r.err = '値引きが大きすぎます';
     }
     if (r.tax === undefined) r.tax = Math.round(r.base / 10);
+    // 税込の費用があるときは、全部を税込にそろえてから消費税を1回だけ割り戻す
+    if (ti) { r.inc = r.base + r.tax + ti; r.tax = Math.round(r.inc / 11); r.base = r.inc - r.tax; }
     r.total = r.base + r.tax + nt; r.dep = Math.round(num(v.dep)); r.pay = r.total - r.dep;
     if (!r.err && r.pay < 0) r.err = '預り金が合計より大きくなっています';
     return r;
@@ -31,7 +33,7 @@
     const names = String(j.w || j.q || '').split(/[\n、]+/).map(s => s.trim()).filter(Boolean);
     const lines = names.map(n => ({n, q: '', p: '', l: ''}));
     const v = {h: (addr && addr.h) || j.c || '', k: (addr && addr.k) || '様', z: (addr && addr.z) || '', a: (addr && addr.a) || '', d: today, due: '',
-      car: j.m || '', no: j.n || '', vin: '', km: '', in: j.i || '', out: j.o || (j.dt || [])[5] || '', sk: '', lines, tx: [], nt: [], disc: '', target: '', dep: '', note: ''};
+      car: j.m || '', no: j.n || '', vin: '', km: '', in: j.i || '', out: j.o || (j.dt || [])[5] || '', sk: '', lines, tx: [], ti: [], nt: [], disc: '', target: '', dep: '', note: ''};
     if (j.y > 0) {
       const base = j.y - Math.round(j.y / 11);
       if (lines.length > 1) lines.push({n: '上記作業 一式', q: '', p: '', l: String(base)});
@@ -103,12 +105,12 @@
     y += 3; const top = y, mx = 108;
     const kv = (a, b, o = {}) => { if (o.bg) box(mx, y, R - mx, 6.6, o.bg); text(a, mx + 2, y + 4.7, 3.5, {b: o.b, c: o.c}); text(b, R - 2, y + 4.8, o.b ? 4.1 : 3.6, {al: 'right', b: o.b, c: o.c}); rule(mx, y + 6.6, R - mx); y += 6.6; };
     kv('部品計', yen(r.pt)); kv('技術料計', yen(r.lb)); if (r.tx) kv('課税諸費用', yen(r.tx)); if (r.disc) kv('値引き', '-' + yen(r.disc));
-    kv('10%対象（税抜）', yen(r.base)); kv('消費税（10%）', yen(r.tax)); if (r.nt) kv('非課税諸費用', yen(r.nt));
+    if (r.ti) { kv('税込の費用', yen(r.ti)); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); } else { kv('10%対象（税抜）', yen(r.base)); kv('消費税（10%）', yen(r.tax)); } if (r.nt) kv('非課税諸費用', yen(r.nt));
     if (r.dep) { kv('合計（税込）', yen(r.total)); kv('預り金', '-' + yen(r.dep)); }
     kv('ご請求金額', '¥' + yen(r.pay), {b: 1, bg: INK, c: '#fff'});
     // 諸費用の内訳
-    y = top; const lw = 90, fee = (t, a) => { a = (a || []).filter(f => num(f.v)); if (!a.length) return; if (a.length > 4) a = a.slice(0, 3).concat({n: 'ほか ' + (a.length - 3) + '件', v: sum(a.slice(3), f => num(f.v))}); text(t, L, y + 4, 3.3, {b: 1}); y += 5.5; a.forEach(f => { text(f.n, L + 3, y + 3.8, 3.3, {w: 55}); text(yen(num(f.v)), L + lw - 2, y + 3.8, 3.3, {al: 'right'}); rule(L, y + 5, lw); y += 5; }); y += 1.5; };
-    fee('課税諸費用の内訳', v.tx); fee('非課税諸費用の内訳（法定費用など）', v.nt);
+    y = top; const lw = 90, cap = [v.tx, v.ti, v.nt].filter(a => sum(a, f => num(f.v))).length > 2 ? 2 : 4, fee = (t, a) => { a = (a || []).filter(f => num(f.v)); if (!a.length) return; if (a.length > cap) a = a.slice(0, cap - 1).concat({n: 'ほか ' + (a.length - cap + 1) + '件', v: sum(a.slice(cap - 1), f => num(f.v))}); text(t, L, y + 4, 3.3, {b: 1}); y += 5.5; a.forEach(f => { text(f.n, L + 3, y + 3.8, 3.3, {w: 55}); text(yen(num(f.v)), L + lw - 2, y + 3.8, 3.3, {al: 'right'}); rule(L, y + 5, lw); y += 5; }); y += 1.5; };
+    fee('課税諸費用の内訳（税抜）', v.tx); fee('税込の費用の内訳（消費税10%込み）', v.ti); fee('非課税諸費用の内訳（法定費用など）', v.nt);
     if (v.note) wrap('備考：' + v.note, lw, 3.2).slice(0, 3).forEach(t => { text(t, L, y + 4, 3.2); y += 4.6; });
     // 振込先
     y = BOT - 21; box(L, y, lw, 21, SOFT); box(L, y, 1.4, 21, GOLD);
@@ -128,7 +130,7 @@
   #inv .tot{flex:1;font-size:12px;color:var(--mu);line-height:1.35}#inv .tot b{display:block;font-size:22px;color:var(--ink)}#inv .tot.bad{color:#ff8a8a}#inv .pv img{width:100%;border:1px solid var(--l);margin-bottom:10px;background:#fff}
   .msg{z-index:70}body:has(#inv.show) .msg{bottom:96px;white-space:normal;width:max-content}
   #inv .ck{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}#inv .ck input{width:22px;min-height:22px}`;
-  const FEES = {tx: ['車検代行料', 'テスター代', '再検査料', 'その他諸費用'], nt: ['印紙代', '重量税', '自賠責']};
+  const FEES = {tx: ['車検代行料', 'テスター代', '再検査料', 'その他諸費用'], ti: ['レッカー基本料', 'レッカー牽引料', '高速代など'], nt: ['印紙代', '重量税', '自賠責']};
   let el, X, st;
   function ui() { if (el) return; const s = document.createElement('style'); s.textContent = css; document.head.append(s); el = document.createElement('div'); el.id = 'inv'; document.body.append(el);
     el.addEventListener('click', click); el.addEventListener('input', input); }
@@ -137,7 +139,7 @@
     ui(); X = ctx; const me = st = {v: null, co: null, mark: true, dirty: false, view: 'edit'};
     el.classList.add('show'); document.body.style.overflow = 'hidden'; el.scrollTop = 0;
     el.innerHTML = '<div class="in"><div class="ih"><h2>請求書</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
-    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.saved = !!d.inv; st.v = d.inv || draft(X.job, d.addr, X.today); edit(); }
+    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.saved = !!d.inv; st.v = d.inv || draft(X.job, d.addr, X.today); st.v.ti = st.v.ti || []; edit(); }
     catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); close(); } }
   };
   function close() { st = null; el.classList.remove('show'); el.innerHTML = ''; document.body.style.overflow = ''; }
@@ -157,7 +159,7 @@
     ${v.lines.map((l, i) => { const f = (p, t, o = N) => `<div><label>${t}<input data-a="lines" data-i="${i}" data-p="${p}" value="${e_(l[p])}" ${o}></label></div>`;
       return `<div class="ln"><input aria-label="作業・部品の名前" data-a="lines" data-i="${i}" data-p="n" value="${e_(l.n)}" placeholder="例：エンジンオイル交換"><div class="g">${f('q', '数量')}${f('p', '部品の単価')}${f('l', '技術料')}<button class="b rm" data-x="del" data-a="lines" data-i="${i}" aria-label="この行を消す">✕</button></div></div>`; }).join('')}
     <button class="b alt" style="width:100%" data-x="line">＋ 行を足す</button>
-    ${fee('tx', '課税の諸費用（税抜）')}${fee('nt', '非課税の諸費用')}
+    ${fee('tx', '課税の諸費用（税抜）')}${fee('ti', '税込の費用（JAF基準のレッカー代など）')}${fee('nt', '非課税の諸費用')}
     <h3>金額の調整</h3>${fld('target', '税込の合計をこの金額にぴったり合わせる（差額は値引きになります）', N)}
     <div class="row2">${fld('disc', '値引き（税抜）', N)}${fld('dep', '預り金', N)}</div>
     <details${v.vin || v.km || v.sk || v.note ? ' open' : ''}><summary>車の情報・備考を直す</summary><div class="row2">${fld('car', '車名')}${fld('no', '登録番号')}</div><div class="row2">${fld('vin', '車台番号')}${fld('km', '走行距離（km）', N)}</div>
