@@ -20,7 +20,7 @@
     if (!document.getElementById('bkcss')) { const s = document.createElement('style'); s.id = 'bkcss'; s.textContent = css; document.head.append(s); }
     tab = t; V = {q: '', sel: {}, k: t === 'book' ? 'cars' : 'pay'}; el = document.createElement('div'); el.className = 'bk'; ctx.root.replaceChildren(el);
     el.addEventListener('click', click); el.addEventListener('input', input); el.innerHTML = '<p class="empty">読み込み中…</p>'; const me = el;
-    X.api('getBook', []).then(d => { D = d; if (el === me) draw(); }).catch(e => { if (el === me) el.innerHTML = `<p class="empty">${e_(e && e.message || e)}</p>`; });
+    X.api('getBook', []).then(d => LI.seal(d.co).then(() => d)).then(d => { D = d; if (el === me) draw(); }).catch(e => { if (el === me) el.innerHTML = `<p class="empty">${e_(e && e.message || e)}</p>`; });
   }};
   const go = p => { V = {...V, ...p}; draw(); scrollTo(0, 0); };
   function draw() { if (V.car) return carForm(); if (V.cli) return cliForm(); if (V.sum) return V.pages ? sumView() : sumForm(); (tab === 'book' ? book : money)(); }
