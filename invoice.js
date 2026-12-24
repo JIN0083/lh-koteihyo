@@ -81,6 +81,8 @@
   // ===== A4の絵を描く（単位mm、300dpi） =====
   const K = 300 / 25.4, F = '"Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",IPAPGothic,sans-serif';
   const INK = '#1a1a1a', GOLD = '#b8891f', SOFT = '#f6f1e3', LINE = '#c9c3b4';
+  /** 社印の画像を読み込んでおく（画像は公開ページに置かず、管理表側から受け取る。読めなければ印なし） */
+  const seal = co => new Promise(ok => { if (!co || !co.seal) return ok(co); const i = new Image(); i.onload = () => { co.sealImg = i; ok(co); }; i.onerror = () => ok(co); i.src = co.seal; });
   function render(v, co, id, est) {
     const r = calc(v), pages = [];
     let c, x;
@@ -108,8 +110,12 @@
     if (v.a) wrap(v.a, 92, 3.6).slice(0, 2).forEach(t => { text(t, L, y, 3.6); y += 5; });
     y += 4; text(v.h + '  ' + v.k, L, y, 6, {b: 1, w: 94}); rule(L, y + 2, 94, INK, .3);
     text(est ? '下記の通りお見積り申し上げます。' : '下記の通りご請求申し上げます。', L, y + 8, 3.3);
-    let ry = 31; text(co.name, R, ry, 5, {b: 1, al: 'right', w: 84}); ry += 6;
-    ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, '登録番号  ' + co.reg].filter(Boolean).forEach(t => { text(t, R, ry, 3.3, {al: 'right', w: 86}); ry += 4.9; });
+    const ci = ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, '登録番号  ' + co.reg].filter(Boolean), stamp = !est && co.sealImg;
+    let ry = 31, cx0 = R, ca = 'right';
+    if (stamp) { // 社印: 会社の情報を左でそろえ、その右に押す（長くて重なるときも、文字は印の上に描いて読めるように）
+      font(5, 1); let w = x.measureText(co.name).width; font(3.3); ci.forEach(t => w = Math.max(w, x.measureText(t).width)); cx0 = Math.max(R - 23 - w, L + 97); ca = 'left'; x.drawImage(stamp, R - 21, 29.5, 21, 21); }
+    text(co.name, cx0, ry, 5, {b: 1, al: ca, w: 84}); ry += 6;
+    ci.forEach(t => { text(t, cx0, ry, 3.3, {al: ca, w: 86}); ry += 4.9; });
     y = Math.max(y + 13, ry + 2, 62);
     // 請求金額
     box(L, y, W, 15, SOFT); box(L, y, 1.4, 15, GOLD);
@@ -193,7 +199,7 @@
     ui(); X = ctx; const me = st = {v: null, co: null, est: !!ctx.est, mark: true, dirty: false, view: 'edit'};
     el.classList.add('show'); document.body.style.overflow = 'hidden'; el.scrollTop = 0;
     el.innerHTML = '<div class="in"><div class="ih"><h2>' + W() + '</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
-    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
+    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); await seal(d.co); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
       const dr = d.draft && d.draft[st.est ? 'est' : 'inv'], old = dr || (st.est ? d.est : d.inv); st.src = dr ? 'draft' : old ? 'old' : !st.est && d.est ? 'est' : 'job';
       st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; st.src === 'job' ? start() : edit(); }
     catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); close(); } }
@@ -349,5 +355,5 @@
     else if (d.x === 'del') v[d.a].splice(+d.i, 1); else return;
     st.dirty = true; edit(); el.scrollTop = top; if (f) el.querySelector(f).focus();
   }
-  window.LHInvoice = {cut, addM, calc, draft, render, put, putSet, fromEst, num, yen, pack};
+  window.LHInvoice = {cut, addM, calc, draft, render, seal, put, putSet, fromEst, num, yen, pack};
 })();
