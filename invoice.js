@@ -108,7 +108,7 @@
     let y = 31;
     if (v.z) { text('〒' + v.z, L, y, 3.4); y += 5; }
     if (v.a) wrap(v.a, 92, 3.6).slice(0, 2).forEach(t => { text(t, L, y, 3.6); y += 5; });
-    y += 4; text(v.h + '  ' + v.k, L, y, 6, {b: 1, w: 94}); rule(L, y + 2, 94, INK, .3);
+    y += 4; text(String(v.h || '').replace(/\s*(様|御中|殿)$/, '') + '  ' + v.k, L, y, 6, {b: 1, w: 94}); rule(L, y + 2, 94, INK, .3);
     text(est ? '下記の通りお見積り申し上げます。' : '下記の通りご請求申し上げます。', L, y + 8, 3.3);
     const ci = ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, '登録番号  ' + co.reg].filter(Boolean), stamp = !est && co.sealImg;
     let ry = 31, cx0 = R, ca = 'right';
