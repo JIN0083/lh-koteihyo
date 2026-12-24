@@ -190,7 +190,7 @@ function card(j){
   <div class="btns"><select data-f="t" aria-label="担当"><option value="">担当を選ぶ</option>${[...new Set([...S.staff,j.t].filter(Boolean))].map(s=>`<option${s===j.t?' selected':''}>${esc(s)}</option>`).join('')}</select></div>
   <div class="btns"><button class="b sm" data-a="cam" style="margin:0;color:#111;background:var(--gg);border-color:var(--g);font-weight:700;flex:2">写真を撮る</button><input type="file" accept="image/*" capture="environment" data-f="photo" data-cam hidden><label class="b sm alt" style="display:flex;align-items:center;justify-content:center;margin:0;color:var(--g2);cursor:pointer;flex:1">アルバムから<input type="file" accept="image/*" multiple data-f="photo" hidden></label>${j.f?'<button class="b sm" data-a="photos" style="flex:1">写真を見る</button>':''}</div>
   <div class="btns"><button class="b sm" data-a="doc" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">書類をPDF（車検証・部品伝票など）</button></div>
-  <div class="btns"><button class="b sm" data-a="inv" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">請求書を作る</button></div>
+  <div class="btns"><button class="b sm" data-a="est" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">見積書を作る</button><button class="b sm" data-a="inv" style="margin:0;flex:1;font-weight:700;color:var(--g2);border-color:var(--g)">請求書を作る</button></div>
   <div class="ph"></div>
   <details><summary>作業内容・メモを書く</summary>
    <label>作業内容</label><textarea data-f="w">${esc(j.w)}</textarea>
@@ -322,8 +322,8 @@ m.addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
-  if(a==='inv'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
-    openInvoice({job:{...j},today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,done:d=>{if(!Q.length&&!qRun){S=d;render()}else quiet()},
+  if(a==='inv'||a==='est'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
+    openInvoice({job:{...j},est:a==='est',today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,done:d=>{if(!Q.length&&!qRun){S=d;render()}else quiet()},
       api:(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data})});return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
