@@ -141,7 +141,7 @@ function call(fn,args,ok,cb){m.classList.add('busy');
   .catch(()=>fail('通信できませんでした。電波を確認してください'))}
 // 押した結果はすぐ画面に出し、管理表への書き込みは後ろで順番に送る（画面を止めない）
 const Q=[];let qRun=false;
-const typing=()=>document.activeElement?.matches('input,textarea');
+const typing=()=>tab==='new'||document.activeElement?.matches('input,textarea');// 受付の入力中も、裏の更新で書いた内容を消さない
 function quick(fn,args,ok,apply){const j=S.jobs.find(x=>x.id===args[1]);if(j&&apply){apply(j);j.s=S.steps.reduce((a,s)=>j.k[s]?s:a,'')||'未受付'}
   if(ok)toast(ok);if(!typing())render();Q.push([fn,args]);sync();setBusyDot()}
 function setBusyDot(){$('at').classList.toggle('sync',Q.length>0||qRun)}
@@ -152,7 +152,7 @@ function sync(){if(qRun||!Q.length)return;qRun=true;const [fn,args]=Q.shift();
   .catch(()=>{qRun=false;Q.unshift([fn,args]);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
 // 画面を止めずに最新の管理表を読む（1分ごと）
 function quiet(){if(qRun||Q.length)return;fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'getData',args:[pin]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok||qRun||Q.length)return;S=r.data;$('at').textContent=r.data.at+' 更新';render()}).catch(()=>{})}
+  .then(r=>r.json()).then(r=>{if(!r.ok||qRun||Q.length)return;S=r.data;$('at').textContent=r.data.at+' 更新';if(!typing())render()}).catch(()=>{})}
 function stepLocal(j,st,mode,amt){const k=S.steps.indexOf(st),td=ymd(T);j.dt=j.dt||S.steps.map(()=>'');
   S.steps.forEach((s,i)=>{if(mode===true?(i<=k&&!j.dt[i]):mode==='back'?(i===k&&!j.dt[i]):false)j.dt[i]=td;if(mode==='back'?i>k:mode===false?i>=k:false)j.dt[i]='';
     j.k[s]=!!j.dt[i];if(dateOf[s])j[dateOf[s]]=j.dt[i]});
