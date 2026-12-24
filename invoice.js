@@ -40,7 +40,12 @@
     return r;
   }
 
-  const plus = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  /** 「ブレーキパッド交換」→ ['ブレーキパッド', '交換']。Code.gs の cut_ と同じ */
+  const cut = s => { const m = String(s).trim().match(/^(.+?)[\s　・]*(取替え?|取り替え|交換|入れ替え|脱着修理|脱着|分解調整|調整|点検|修理|板金塗装|板金|塗装|清掃|充填|補修|取付け?|取り付け)$/); return m && !/(月|年|法定|定期)$/.test(m[1]) ? [m[1], m[2]] : [String(s).trim(), '']; };
+  const METHODS = ['取替', '交換', '修理', '脱着', '脱着修理', '分解調整', '調整', '点検', '清掃', '板金', '塗装', '充填', '入れ替え'];
+  const full = o => String(o.n || '').trim() + String(o.w || '').trim(); // 同じ作業かどうかは「名前＋修理方法」で見る
+  /** n か月後の同じ日（その日がない月は月末） */
+  const addM = (d, n) => { const a = d.split('-').map(Number), e = new Date(Date.UTC(a[0], a[1] - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(a[0], a[1] - 1 + n, Math.min(a[2], e))).toISOString().slice(0, 10); };
   /** 見積書 → 請求書。日付だけ請求書用に直す（見積書の due は有効期限なので消す） */
   const fromEst = (e, j, today) => ({...JSON.parse(JSON.stringify(e)), d: today, due: '', in: j.i || e.in, out: j.o || (j.dt || [])[5] || ''});
   /** 料金表の1件を明細や費用に足す。q: 数量（単位つきで空なら、あとで入れる印 u を付ける） */
@@ -48,16 +53,16 @@
     q = String(q ?? '').trim(); const fee = {'課税の諸費用': 'tx', '税込の費用': 'ti', '非課税の諸費用': 'nt'}[it.t];
     if (fee) v[fee].push({n: it.n + (it.u ? '（' + num(q) + it.u + '）' : ''), v: String(Math.round(num(it.l) * (it.u ? num(q) : 1)))});
     else if (it.t === '値引き') { v.lines.push({n: it.n + (it.u ? ' ' + num(q) + it.u : ''), q: '', p: '', l: ''}); v.disc = String(num(v.disc) + Math.round(num(it.l) * (it.u ? num(q) : 1))); }
-    else v.lines.push({n: it.n, q: it.p !== '' ? (q || (it.u ? '' : '1')) : '', p: String(it.p), l: String(laborOf(it, rate)), h: byH(it) ? String(it.h) : '', ...(it.p !== '' && it.u && !q ? {u: 1} : {})});
+    else v.lines.push({k: it.k || '', n: it.n, w: it.w || '', q: it.p !== '' ? (q || (it.u ? '' : '1')) : '', p: String(it.p), l: String(laborOf(it, rate)), h: byH(it) ? String(it.h) : '', ...(it.p !== '' && it.u && !q ? {u: 1} : {})});
   }
   // 工数で決まる作業は、いまのレートで計算し直す。料金表に工数と違う金額が書いてあれば、その金額を使う
   const byH = it => it.h !== '' && num(it.l) === Math.round(num(it.h) * st.price.rate), laborOf = (it, rate) => byH(it) ? Math.round(num(it.h) * rate) : it.l;
-  function putSet(v, s, price) { s.items.forEach(x => { const it = price.items.find(i => i.n === x.n && (i.t === '作業' || i.t === '部品')); put(v, it || {t: '作業', n: x.n, h: '', l: '', p: '', u: ''}, x.q, price.rate); }); }
+  function putSet(v, s, price) { s.items.forEach(x => { const it = price.items.find(i => full(i) === x.n && (i.t === '作業' || i.t === '部品')); put(v, it || {t: '作業', n: x.n, h: '', l: '', p: '', u: ''}, x.q, price.rate); }); }
 
   /** 管理表の内容から最初の形を作る。金額（税込）が入っていれば、それに合う1行を作る */
   function draft(j, addr, today, car) {
     const names = String(j.w || j.q || '').split(/[\n、]+/).map(s => s.trim()).filter(Boolean);
-    const lines = names.map(n => ({n, q: '', p: '', l: ''}));
+    const lines = names.map(s => { const [n, w] = cut(s); return {n, w, q: '', p: '', l: ''}; });
     const v = {h: (addr && addr.h) || j.c || '', k: (addr && addr.k) || '様', z: (addr && addr.z) || '', a: (addr && addr.a) || '', d: today, due: '',
       car: j.m || '', no: j.n || '', vin: '', km: '', in: j.i || '', out: j.o || (j.dt || [])[5] || '', sk: '', lines, tx: [], ti: [], nt: [], disc: '', target: '', dep: '', note: ''};
     // 台帳にある車: 登録番号・車台番号を入れる。車検の仕事では前の満了日を書かない
@@ -88,10 +93,10 @@
     const rule = (a, b, w, col = LINE, t = .2) => box(a, b, w, t, col);
     const L = 12, R = 198, W = R - L;
     const page = () => { c = document.createElement('canvas'); c.width = Math.round(210 * K); c.height = Math.round(297 * K); x = c.getContext('2d'); x.scale(K, K); box(0, 0, 210, 297, '#fff'); pages.push(c); };
-    // 明細の列: 内容 | 数量 | 部品単価 | 部品金額 | 技術料
-    const cx = {q: 122, p: 143, a: 168, l: R - 2};
+    // 明細の列: コード | 内容 | 修理方法 | 数量 | 単価 | 部品価格 | 工賃
+    const kw = !v.cars && (v.lines || []).some(l => String(l.k || '').trim() || String(l.w || '').trim()), cx = kw ? {k: L + 2, n: L + 15, nw: 66, w: 95, q: 131, p: 150, a: 173, l: R - 2} : {n: L + 3, nw: 98, q: 122, p: 143, a: 168, l: R - 2}; // コードと修理方法は、書いてあるときだけ列を出す
     const mh = [['管理番号', L + 3, 'left'], ['車・作業内容', L + 26, 'left'], ['金額（税込）', cx.l, 'right']];
-    const head = y => { box(L, y, W, 7.5, INK); (v.cars ? mh : [['作業・部品', L + 3, 'left'], ['数量', cx.q, 'right'], ['単価', cx.p, 'right'], ['部品金額', cx.a, 'right'], ['技術料', cx.l, 'right']]).forEach(h => text(h[0], h[1], y + 5.1, 3.3, {c: '#fff', b: 1, al: h[2]})); return y + 7.5; };
+    const head = y => { box(L, y, W, 7.5, INK); (v.cars ? mh : [...(kw ? [['コード', cx.k, 'left'], ['修理項目・部品名称・塗装項目', cx.n, 'left'], ['修理方法', cx.w, 'left']] : [['作業・部品', cx.n, 'left']]), ['数量', cx.q, 'right'], ['単価', cx.p, 'right'], ['部品価格', cx.a, 'right'], ['工賃', cx.l, 'right']]).forEach(h => text(h[0], h[1], y + 5.1, 3.3, {c: '#fff', b: 1, al: h[2]})); return y + 7.5; };
     page();
     // ---- 上部 ----
     box(0, 0, 210, 3, INK); box(0, 3, 210, .8, GOLD);
@@ -118,13 +123,13 @@
     // ---- 明細 ----
     y = head(y);
     const RH = 6.6, rows = [];
-    (v.lines || []).forEach(l => { if (!String(l.n || '').trim() && !num(l.p) && !num(l.l)) return; wrap(l.n, 98, 3.5).forEach((t, i) => rows.push({t, l: i ? null : l})); });
+    (v.lines || []).forEach(l => { if (!full(l) && !num(l.p) && !num(l.l)) return; wrap(l.n, cx.nw, 3.5).forEach((t, i) => rows.push({t, l: i ? null : l})); });
     (v.cars || []).forEach(o => wrap([[o.car, o.no].filter(Boolean).join(' '), String(o.w || '').replace(/\s*\n\s*/g, '、')].filter(Boolean).join('　'), 118, 3.5).slice(0, 3).forEach((t, i) => rows.push({t, x: L + 26, c: i ? null : o})));
     const FOOT = 92, BOT = 287; // 最後のページに合計・振込先を置く高さ
     let n = 0;
     const row = o => { if (n % 2) box(L, y, W, RH, '#faf8f2');
-      text(o.t, o.x || L + 3, y + 4.6, 3.5); if (o.c) { text(o.c.id, L + 3, y + 4.6, 3.5); text(yen(num(o.c.y)), cx.l, y + 4.6, 3.5, {al: 'right'}); } const l = o.l;
-      if (l) { const a = parts(l); if (num(l.p)) { text(noQ(l) ? '' : blank(l.q) ? '1' : num(l.q), cx.q, y + 4.6, 3.5, {al: 'right'}); text(yen(num(l.p)), cx.p, y + 4.6, 3.5, {al: 'right'}); text(noQ(l) ? '' : yen(a), cx.a, y + 4.6, 3.5, {al: 'right'}); }
+      text(o.t, o.x || cx.n, y + 4.6, 3.5); if (o.c) { text(o.c.id, L + 3, y + 4.6, 3.5); text(yen(num(o.c.y)), cx.l, y + 4.6, 3.5, {al: 'right'}); } const l = o.l;
+      if (l) { const a = parts(l); if (kw) { text(l.k, cx.k, y + 4.6, 3.2, {w: 12}); text(l.w, cx.w, y + 4.6, 3.5, {w: 27}); } if (num(l.p)) { text(noQ(l) ? '' : blank(l.q) ? '1' : num(l.q), cx.q, y + 4.6, 3.5, {al: 'right'}); text(yen(num(l.p)), cx.p, y + 4.6, 3.5, {al: 'right'}); text(noQ(l) ? '' : yen(a), cx.a, y + 4.6, 3.5, {al: 'right'}); }
         if (num(l.l)) text(yen(num(l.l)), cx.l, y + 4.6, 3.5, {al: 'right'}); }
       rule(L, y + RH, W); y += RH; n++; };
     const next = () => { text('次のページへ続く', R, y + 5, 3, {al: 'right'}); page(); text((est ? '見積書' : '請求書') + '（続き）  伝票No. ' + id + '   ' + v.h + ' ' + v.k, L, 14, 3.6, {b: 1}); y = head(18); n = 0; };
@@ -135,7 +140,7 @@
     y += 3; const top = y, mx = 108;
     const kv = (a, b, o = {}) => { if (o.bg) box(mx, y, R - mx, 6.6, o.bg); text(a, mx + 2, y + 4.7, 3.5, {b: o.b, c: o.c}); text(b, R - 2, y + 4.8, o.b ? 4.1 : 3.6, {al: 'right', b: o.b, c: o.c}); rule(mx, y + 6.6, R - mx); y += 6.6; };
     if (v.cars) { kv('台数', v.cars.length + ' 台'); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); if (r.nt) kv('非課税（法定費用など）', yen(r.nt)); } else {
-    kv('部品計', yen(r.pt)); kv('技術料計', yen(r.lb)); if (r.tx) kv('課税諸費用', yen(r.tx)); if (r.disc) kv('値引き', '-' + yen(r.disc));
+    kv('部品計', yen(r.pt)); kv('工賃計', yen(r.lb)); if (r.tx) kv('課税諸費用', yen(r.tx)); if (r.disc) kv('値引き', '-' + yen(r.disc));
     if (r.ti) { kv('税込の費用', yen(r.ti)); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); } else { kv('10%対象（税抜）', yen(r.base)); kv('消費税（10%）', yen(r.tax)); } if (r.nt) kv('非課税諸費用', yen(r.nt)); }
     if (r.dep) { kv('合計（税込）', yen(r.total)); kv('預り金', '-' + yen(r.dep)); }
     kv(est ? 'お見積金額' : 'ご請求金額', '¥' + yen(r.pay), {b: 1, bg: INK, c: '#fff'});
@@ -155,6 +160,8 @@
   #inv .in{max-width:720px;margin:0 auto;padding:12px 12px 130px}#inv h2{font-size:20px;margin:0;flex:1}#inv h3{font-size:16px;color:var(--g2);margin:20px 0 4px}
   #inv .ih{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:2px solid var(--g);z-index:2}
   #inv .ln{background:var(--p);border:1px solid var(--l);padding:8px;margin-bottom:8px}#inv .ln .g{display:grid;grid-template-columns:56px 1fr 56px 1fr 44px;gap:6px;margin-top:6px;align-items:end}
+  #inv .ln .g{grid-template-columns:64px 1fr 60px 1fr 40px;grid-template-areas:"k n n n x" "w w q p p" "h h l l l"}#inv .ln .g>*{min-width:0}#inv .lh{display:none}#inv .ln .x{grid-area:x}#inv .ln .g{margin-top:0}
+  @media(min-width:900px){#inv .in.wide{max-width:1120px}#inv .in.wide+.bar2>div{max-width:1092px}#inv .ln{padding:0;margin:0;border-top:0}#inv .ln .g,#inv .lh{grid-template-columns:72px 1fr 130px 64px 110px 64px 110px 40px;grid-template-areas:none;gap:0}#inv .ln .g>*{grid-area:auto!important}#inv .ln .x{order:9}#inv .ln label{margin:0}#inv .ln label>span{display:none}#inv .ln input{border-width:0 1px 0 0;border-radius:0;min-height:44px}#inv .lh{display:grid;background:#1f1f1f;border:1px solid var(--l);font-size:13px;font-weight:700;color:var(--g2)}#inv .lh span{padding:7px 8px}}
   #inv .fe{display:grid;grid-template-columns:1fr 120px 44px;gap:6px;margin-bottom:6px}#inv .ln label{margin:0 0 2px;font-size:12px}#inv input,#inv select{padding:0 8px}#inv .rm{padding:0;color:#d88}
   #inv .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#inv .chips button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid var(--g);border-radius:20px;background:none;color:var(--g2)}
   #inv .bar2{position:fixed;left:0;right:0;bottom:0;background:var(--p);border-top:2px solid var(--g);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:3}#inv .bar2>div{max-width:692px;margin:0 auto;display:flex;align-items:center;gap:12px}
@@ -169,7 +176,18 @@
   let el, X, st;
   const W = () => st.est ? '見積書' : '請求書';
   function ui() { if (el) return; const s = document.createElement('style'); s.textContent = css; document.head.append(s); el = document.createElement('div'); el.id = 'inv'; document.body.append(el);
-    el.addEventListener('click', click); el.addEventListener('input', input); }
+    el.addEventListener('click', click); el.addEventListener('input', input); el.addEventListener('change', fill);
+    el.addEventListener('keydown', e => { // Enter で次の欄へ。最後の欄なら行を足す
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.target.dataset.a !== 'lines') return; e.preventDefault(); const a = [...el.querySelectorAll('input[data-a=lines]:not(:disabled)')], n = a[a.indexOf(e.target) + 1];
+      if (n) n.focus(); else el.querySelector('[data-x=line]').click(); }); }
+  /** コードか名前を入れたとき: 料金表か前にやった整備にあれば、残りの欄を入れる */
+  function fill(e) {
+    const t = e.target, d = t.dataset; if (!st || !st.v || st.view !== 'edit' || d.a !== 'lines' || (d.p !== 'k' && d.p !== 'n')) return;
+    const l = st.v.lines[+d.i], x = t.value.normalize('NFKC').trim(); if (!l || !x || !blank(l.p) || !blank(l.h) || !blank(l.l)) return;
+    const it = st.price.items.find(i => (i.t === '作業' || i.t === '部品') && (d.p === 'k' ? i.k === x : i.n.normalize('NFKC') === x && (blank(l.w) || i.w === l.w))); if (!it) return;
+    const o = {lines: []}; put(o, it, blank(l.q) ? '' : l.q, R()); Object.assign(l, o.lines[0]);
+    ['k', 'n', 'w', 'q', 'p', 'h', 'l'].forEach(p => { const b = el.querySelector(`[data-a=lines][data-i="${d.i}"][data-p=${p}]`); if (b) b.value = l[p] ?? ''; }); total();
+  }
   /** ctx: {job, est（true=見積書）, today, api(fn,args)→Promise, esc, toast, mkPdf, done(data)} */
   window.openInvoice = async function (ctx) {
     ui(); X = ctx; const me = st = {v: null, co: null, est: !!ctx.est, mark: true, dirty: false, view: 'edit'};
@@ -186,7 +204,7 @@
   function start() {
     st.view = 'start'; st.home = 'start'; el.scrollTop = 0;
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="close">閉じる</button></div><p style="margin:12px 0 0"><b>${e_(X.job.m)} ${e_(X.job.n)}</b>　${e_(X.job.c)}</p><p class="w">${e_(X.job.w || X.job.q || '')}</p>
-      <div class="big"><button data-x="insp">車検</button><button data-x="pick">一般整備</button></div>${rateF()}
+      <div class="big"><button data-x="insp">車検</button><button data-x="gen">一般整備</button></div>${rateF()}
       <div class="chips" style="margin-top:22px"><button data-x="direct">選ばずに自分で書く（板金など）</button></div></div>`;
   }
   // ===== 車検: 2年か1年 → 軽・小型・普通 =====
@@ -198,7 +216,7 @@
   const inspName = t => '車検整備（' + st.yr * 12 + 'ヵ月法定点検・' + t + '）', item = n => st.price.items.find(i => i.n === n);
   function setInsp(t) {
     const v = st.v, sets = st.price.sets.filter(s => /年車検$/.test(s.n)), old = new Set(sets.flatMap(s => s.items.map(i => i.n))), s = sets.find(s => s.n === st.yr + '年車検'), it = item(inspName(t));
-    unAuto(v); v.cat = '車検'; v.lines = v.lines.filter(l => String(l.n).trim() && !old.has(l.n) && !/^車検整備（/.test(l.n) && !(/車検/.test(l.n) && !num(l.p) && !num(l.l)));
+    unAuto(v); v.cat = '車検'; v.lines = v.lines.filter(l => String(l.n).trim() && !old.has(full(l)) && !/^車検整備（/.test(l.n) && !(/車検/.test(l.n) && !num(l.p) && !num(l.l)));
     v.lines = [{n: inspName(t), q: '', p: '', l: it && it.l !== '' ? String(laborOf(it, R())) : '', h: it && byH(it) ? String(it.h) : '', u: 1}, ...(s ? s.items.filter(i => !/^車検整備（/.test(i.n)).map(i => ({n: i.n, q: '', p: '', l: ''})) : []), ...v.lines];
     const fee = (k, n) => { if (!v[k].some(f => f.n === n)) { const p = item(n); v[k].push({n, v: p && p.l !== '' ? String(p.l) : '', u: 1}); } };
     ['車検代行料', 'テスター代'].forEach(n => fee('tx', n)); ['印紙代', '重量税', '自賠責'].forEach(n => fee('nt', n));
@@ -210,7 +228,7 @@
     if (v.lines.length > 1 || /一式$/.test(v.lines[0].n)) v.lines = v.lines.filter(l => !/^(上記作業|整備作業) 一式$/.test(l.n)); else v.lines[0].l = '';
     v.target = ''; delete v.auto; return true;
   }
-  function fresh() { const v = draft(X.job, st.addr, X.today, st.car); if (st.est) { v.out = ''; v.due = plus(X.today, 30); } return v; }
+  function fresh() { const v = draft(X.job, st.addr, X.today, st.car); if (st.est) { v.out = ''; v.due = addM(X.today, 3); } return v; }
   function close() { st = null; el.classList.remove('show'); el.innerHTML = ''; document.body.style.overflow = ''; }
   const e_ = s => X.esc(s);
   const fld = (k, l, o = '') => `<div><label for="iv_${k}">${l}</label><input id="iv_${k}" data-k="${k}" value="${e_(st.v[k])}" ${o}></div>`;
@@ -219,17 +237,19 @@
     st.view = 'edit'; st.home = 'edit'; const v = st.v;
     const fee = (k, t) => `<h3>${t}</h3><div>${v[k].map((f, i) => `<div class="fe"><input aria-label="費用の名前" data-a="${k}" data-i="${i}" data-p="n" value="${e_(f.n)}" placeholder="名前"><input aria-label="金額" data-a="${k}" data-i="${i}" data-p="v" value="${e_(f.v)}" placeholder="円" ${N}><button class="b rm" data-x="del" data-a="${k}" data-i="${i}" aria-label="この費用を消す">✕</button></div>`).join('')}</div>
       <div class="chips">${FEES[k].map(n => `<button data-x="fee" data-a="${k}" data-n="${n}">＋ ${n}</button>`).join('')}</div>`;
-    el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="close">閉じる</button></div>
+    el.innerHTML = `<div class="in wide"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="close">閉じる</button></div>
     ${st.src === 'draft' ? '<div class="chips"><button data-x="drop">一時保存を消して、最初から作る</button></div>' : st.src === 'est' && X.job.y > 0 && calc(v).total !== X.job.y ? '<p style="color:#ff8a8a;font-weight:700">管理表の請求金額（' + yen(X.job.y) + '円）と違います</p>' : ''}
     ${!st.est && st.eo ? `<div class="chips">${st.src === 'est' ? '<button data-x="useJob">見積書を使わず、管理表から作り直す</button>' : '<button data-x="useEst">見積書の内容に置き換える</button>'}</div>` : ''}
     <h3>宛名</h3><div style="display:grid;grid-template-columns:1fr 84px;gap:8px">${fld('h', '名前')}<div><label for="iv_k">敬称</label><select id="iv_k" data-k="k">${['様', '御中'].map(k => `<option${k === v.k ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>
     <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">${fld('z', '郵便番号', 'inputmode="numeric"')}${fld('a', '住所（次から自動で入ります）')}</div>
     <div class="row2">${fld('d', st.est ? '見積日' : '請求日', 'type="date"')}${fld('due', (st.est ? '有効期限' : '支払期限') + '（なしでもOK）', 'type="date"')}</div>
-    <h3>作業・部品（税抜）</h3>
-    <div class="btns" style="margin:0 0 8px"><button class="b go" data-x="pick">一般整備から選ぶ</button><button class="b alt" data-x="insp">車検を入れる</button></div>
+    <h3>明細（税抜）</h3>
+    <div class="btns" style="margin:0 0 8px"><button class="b go" data-x="pick">整備から選ぶ</button><button class="b alt" data-x="insp">車検を入れる</button></div>
     ${rateF()}<div style="height:8px"></div>
-    ${v.lines.map((l, i) => { const f = (p, t, o = N) => `<div><label>${t}<input data-a="lines" data-i="${i}" data-p="${p}" value="${e_(l[p])}" ${o}></label></div>`;
-      return `<div class="ln"><input aria-label="作業・部品の名前" data-a="lines" data-i="${i}" data-p="n" value="${e_(l.n)}" placeholder="例：エンジンオイル交換"><div class="g">${f('q', '数量')}${f('p', '部品の単価')}${f('h', '工数', N + (st.price.rate ? '' : ' disabled'))}${f('l', '技術料')}<button class="b rm" data-x="del" data-a="lines" data-i="${i}" aria-label="この行を消す">✕</button></div></div>`; }).join('')}
+    <datalist id="ivMe">${METHODS.map(m => `<option value="${m}">`).join('')}</datalist><datalist id="ivNa">${[...new Set(st.price.items.filter(it => (it.t === '作業' || it.t === '部品') && !/^車検整備（/.test(it.n)).map(it => it.n))].map(n => `<option value="${e_(n)}">`).join('')}</datalist>
+    <div class="lh">${['コード', '修理項目・部品名称・塗装項目', '修理方法', '数量', '部品価格', '工数', '工賃'].map(t => `<span>${t}</span>`).join('')}</div>
+    ${v.lines.map((l, i) => { const f = (p, t, o = N) => `<label style="grid-area:${p}"><span>${t}</span><input aria-label="${t}" data-a="lines" data-i="${i}" data-p="${p}" value="${e_(l[p])}" ${o}></label>`;
+      return `<div class="ln"><div class="g">${f('k', 'コード', 'autocomplete="off"')}${f('n', '修理項目・部品名称・塗装項目', 'autocomplete="off" list="ivNa"')}${f('w', '修理方法', 'autocomplete="off" list="ivMe"')}${f('q', '数量')}${f('p', '部品価格')}${f('h', '工数', N + (st.price.rate ? '' : ' disabled'))}${f('l', '工賃')}<button class="b rm x" data-x="del" data-a="lines" data-i="${i}" aria-label="この行を消す">✕</button></div></div>`; }).join('')}
     <button class="b alt" style="width:100%" data-x="line">＋ 行を足す</button>
     ${fee('tx', '課税の諸費用（税抜）')}${fee('ti', '税込の費用（JAF基準のレッカー代など）')}${fee('nt', '非課税の諸費用')}
     <h3>金額の調整</h3>${fld('target', '税込の合計をこの金額にぴったり合わせる（差額は値引きになります）', N)}
@@ -241,7 +261,7 @@
   }
   // ===== 一般整備: 前にやった作業・部品から選ぶ =====
   function pick() {
-    el.innerHTML = `<div class="in"><div class="ih"><h2>一般整備から選ぶ</h2><button class="b sm" data-x="back">もどる</button></div>
+    el.innerHTML = `<div class="in"><div class="ih"><h2>前にやった整備から選ぶ</h2><button class="b sm" data-x="back">もどる</button></div>
       <label for="iv_pq">名前で探す</label><input id="iv_pq" data-x="pq" autocomplete="off" placeholder="例：オイル"><div id="ivP"></div></div>
       <div class="bar2"><div><div class="tot"><b id="ivN"></b></div><button class="b go" data-x="add" style="flex:none">明細に入れる</button></div></div>`;
     el.scrollTop = 0; picks();
@@ -252,9 +272,9 @@
     let h = ''; const sec = (t, a) => { if (a.length) h += `<h3>${t}</h3>` + a.join(''); };
     sec('セット', P.sets.map((s, i) => !ins(s.n) && nk(s.n + s.items.map(x => x.n).join()).includes(q) ? row('s' + i, s.n, s.items.map(x => x.n).join('、').slice(0, 60) + '…', s.items.length + '項目', null) : '').filter(Boolean));
     const past = it => it.c ? it.c + '回　前回 ' + it.d.slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/') + (it.b && (num(it.b.l) !== num(it.l) || num(it.b.p) !== num(it.p)) ? ' ' + [it.b.p, it.b.l].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') : '') : '';
-    ['作業', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'].forEach(t => sec(t + (t === '税込の費用' ? '' : t === '非課税の諸費用' ? '' : '（税抜）'), P.items.map((it, i) => ({it, i})).filter(o => o.it.t === t && !ins(o.it.n) && nk(o.it.n).includes(q)).sort((a, b) => (b.it.c || 0) - (a.it.c || 0)).map(({it, i}) =>
-      row('i' + i, it.n, [it.h !== '' ? '工数 ' + it.h : '', past(it), it.m].filter(Boolean).join('　'), [it.p, laborOf(it, rate)].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') + (it.u ? '/' + e_(it.u) : ''), it.p !== '' || it.u ? it.u : null))));
-    const nq = st.pk.q.trim(); if (nq && !P.items.some(i => nk(i.n) === q)) h += `<div class="pk" style="margin-top:14px"><button data-x="newItem"><span>＋「${e_(nq)}」を新しい作業として足す</span></button></div>`;
+    ['作業', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'].forEach(t => sec(t + (t === '税込の費用' ? '' : t === '非課税の諸費用' ? '' : '（税抜）'), P.items.map((it, i) => ({it, i})).filter(o => o.it.t === t && !ins(o.it.n) && (nk(full(o.it)).includes(q) || (q && o.it.k === q))).sort((a, b) => (b.it.c || 0) - (a.it.c || 0)).map(({it, i}) =>
+      row('i' + i, (it.k ? it.k + '　' : '') + it.n + (it.w ? '　' + it.w : ''), [it.h !== '' ? '工数 ' + it.h : '', past(it), it.m].filter(Boolean).join('　'), [it.p, laborOf(it, rate)].filter(x => x !== '').map(x => yen(x) + '円').join(' ＋ ') + (it.u ? '/' + e_(it.u) : ''), it.p !== '' || it.u ? it.u : null))));
+    const nq = st.pk.q.trim(); if (nq && !P.items.some(i => nk(full(i)) === q)) h += `<div class="pk" style="margin-top:14px"><button data-x="newItem"><span>＋「${e_(nq)}」を新しい作業として足す</span></button></div>`;
     document.getElementById('ivP').innerHTML = h || '<p class="empty">見つかりません</p>'; document.getElementById('ivN').textContent = Object.keys(sel).length + '件';
   }
   function addPicks() {
@@ -264,8 +284,8 @@
     let msg = its.length + '件を入れました';
     if (unAuto(v)) msg = '管理表の金額（' + yen(X.job.y) + '円）を外して、選んだ明細の合計にしました';
     else if (String(v.target).trim() && its.some(o => o.it && o.it.t === '値引き')) return X.toast('「ぴったり合わせる」の金額が入っていると、値引きは自動で決まります。先に消してください', true);
-    v.cat = v.cat || '一般整備'; const nm = new Set(its.flatMap(o => o.s ? o.s.items.map(x => x.n) : [o.it.n]));
-    v.lines = v.lines.filter(l => num(l.p) || num(l.l) || l.u || (String(l.n).trim() && !nm.has(l.n))); // 管理表から入った同じ名前の空の行は、選んだ行に置き換える
+    v.cat = v.cat || '一般整備'; const nm = new Set(its.flatMap(o => o.s ? o.s.items.map(x => x.n) : [full(o.it)]));
+    v.lines = v.lines.filter(l => num(l.p) || num(l.l) || l.u || (String(l.n).trim() && !nm.has(full(l)))); // 管理表から入った同じ名前の空の行は、選んだ行に置き換える
     its.forEach(o => o.s ? putSet(v, o.s, {...P, rate: R()}) : put(v, o.it, o.q, R()));
     if (!v.lines.length) v.lines.push({n: '', q: '', p: '', l: ''});
     st.dirty = true; edit(); el.scrollTop = st.top; X.toast(msg);
@@ -275,7 +295,7 @@
   function total() { const r = calc(st.v), t = document.getElementById('ivT'); if (!t) return; t.classList.toggle('bad', !!r.err);
     t.innerHTML = r.err ? e_(r.err) : `税抜 ${yen(r.base)}　税 ${yen(r.tax)}${r.nt ? '　非課税 ' + yen(r.nt) : ''}${r.disc ? '　値引き ' + yen(r.disc) : ''}<b>¥${yen(r.pay)}</b>`; }
   function input(e) { const t = e.target, d = t.dataset; if (!st) return; if (d.x === 'mark') { st.mark = t.checked; return; } if (d.x === 'pq') { st.pk.q = t.value; return picks(); } if (d.pn) { st.pk.sel[d.pn] = t.value; return; }
-    if (d.k) { st.v[d.k] = t.value; if (d.k === 'rate') st.v.lines.forEach((l, i) => { if (!String(l.h ?? '').trim()) return; l.l = String(Math.round(num(l.h) * R())); const b = el.querySelector(`[data-a=lines][data-i="${i}"][data-p=l]`); if (b) b.value = l.l; }); } else if (d.a && d.p) { const o = st.v[d.a][+d.i]; o[d.p] = t.value;
+    if (d.k) { if (d.k === 'd' && st.est && t.value && st.v.d && st.v.due === addM(st.v.d, 3)) { st.v.due = addM(t.value, 3); document.getElementById('iv_due').value = st.v.due; } st.v[d.k] = t.value; if (d.k === 'rate') st.v.lines.forEach((l, i) => { if (!String(l.h ?? '').trim()) return; l.l = String(Math.round(num(l.h) * R())); const b = el.querySelector(`[data-a=lines][data-i="${i}"][data-p=l]`); if (b) b.value = l.l; }); } else if (d.a && d.p) { const o = st.v[d.a][+d.i]; o[d.p] = t.value;
       if (d.a === 'lines' && (d.p === 'h' || d.p === 'l')) { const to = d.p === 'h' ? 'l' : 'h'; o[to] = d.p === 'h' && t.value.trim() ? String(Math.round(num(t.value) * R())) : ''; el.querySelector(`[data-a=lines][data-i="${d.i}"][data-p=${to}]`).value = o[to]; } }
     else return; st.dirty = true; st.warn = false; st.okLack = 0; total(); }
   function preview() { const r = calc(st.v); if (r.err) return X.toast(r.err, true); if (!st.v.h.trim()) return X.toast('宛名を入れてください', true); if (!st.v.d) return X.toast(st.est ? '見積日を入れてください' : '請求日を入れてください', true); if (r.pay <= 0) return X.toast('金額を入れてください', true);
@@ -314,19 +334,20 @@
     if (d.x === 'share') return navigator.share({files: [st.file], title: W()}).catch(() => {});
     if (d.x === 'toInv') return window.openInvoice({...X, est: false});
     if (d.x === 'insp') { st.top = el.scrollTop; return insp(); } if (d.x === 'yr') { st.yr = +d.n; return insp(); } if (d.x === 'type') return setInsp(d.n);
+    if (d.x === 'gen') { v.cat = v.cat || '一般整備'; const wide = innerWidth >= 900; while (v.lines.length < (wide ? 6 : 2)) v.lines.push({k: '', n: '', w: '', q: '', p: '', l: ''}); edit(); el.scrollTop = 0; return; }
     if (d.x === 'direct') return edit(); if (d.x === 'hold') return hold(b);
     if (d.x === 'drop') { if (!st.drop) { st.drop = 1; b.textContent = 'もう一度押すと消します'; return; } b.disabled = true; const x = X; return void X.api('saveDraft', [X.job.id, st.est, null]).then(() => { if (x.held) x.held(false); window.openInvoice(x); }).catch(e => { b.disabled = false; X.toast(String(e && e.message || e), true); }); }
-    if (d.x === 'newItem') { unAuto(v); v.cat = v.cat || '一般整備'; v.lines = v.lines.filter(l => String(l.n).trim() || num(l.p) || num(l.l)); v.lines.push({n: st.pk.q.trim(), q: '', p: '', l: '', u: 1}); st.dirty = true; if (Object.keys(st.pk.sel).length) return addPicks(); edit(); return needQ(); }
-    if (d.x === 'pick') { st.pk = {q: '', sel: {}}; st.top = el.scrollTop; st.price.items.forEach((it, i) => { if (v.lines.some(l => l.n === it.n && !num(l.p) && !num(l.l)) && it.t === '作業') st.pk.sel['i' + i] = it.p !== '' ? '1' : ''; }); return pick(); }
+    if (d.x === 'newItem') { unAuto(v); v.cat = v.cat || '一般整備'; v.lines = v.lines.filter(l => String(l.n).trim() || num(l.p) || num(l.l)); const [nn, nw] = cut(st.pk.q); v.lines.push({n: nn, w: nw, q: '', p: '', l: '', u: 1}); st.dirty = true; if (Object.keys(st.pk.sel).length) return addPicks(); edit(); return needQ(); }
+    if (d.x === 'pick') { st.pk = {q: '', sel: {}}; st.top = el.scrollTop; st.price.items.forEach((it, i) => { if (v.lines.some(l => full(l) === full(it) && !num(l.p) && !num(l.l)) && it.t === '作業') st.pk.sel['i' + i] = it.p !== '' ? '1' : ''; }); return pick(); }
     if (d.x === 'pk') { const k = d.n; if (k in st.pk.sel) delete st.pk.sel[k]; else { const it = k[0] === 'i' && st.price.items[+k.slice(1)]; st.pk.sel[k] = it && it.p !== '' && !it.u ? '1' : ''; } picks(); const i = el.querySelector(`[data-pn="${k}"]`); if (i && !i.value) i.focus(); return; }
     if (d.x === 'back') { if (st.home === 'start') return start(); edit(); el.scrollTop = st.top; return; }
     if (d.x === 'add') return addPicks();
     if (d.x === 'useEst' || d.x === 'useJob') { st.v = d.x === 'useEst' ? fromEst(st.eo, X.job, X.today) : fresh(); st.v.ti = st.v.ti || []; st.src = d.x === 'useEst' ? 'est' : 'job'; st.dirty = true; edit(); el.scrollTop = 0; return; }
     const top = el.scrollTop; let f;
-    if (d.x === 'line') { v.lines.push({n: '', q: '', p: '', l: ''}); f = `[data-a=lines][data-i="${v.lines.length - 1}"][data-p=n]`; }
+    if (d.x === 'line') { v.lines.push({n: '', q: '', p: '', l: ''}); f = `[data-a=lines][data-i="${v.lines.length - 1}"][data-p=k]`; }
     else if (d.x === 'fee') { v[d.a].push({n: d.n, v: ''}); f = `[data-a=${d.a}][data-i="${v[d.a].length - 1}"][data-p=v]`; }
     else if (d.x === 'del') v[d.a].splice(+d.i, 1); else return;
     st.dirty = true; edit(); el.scrollTop = top; if (f) el.querySelector(f).focus();
   }
-  window.LHInvoice = {calc, draft, render, put, putSet, fromEst, num, yen, pack};
+  window.LHInvoice = {cut, addM, calc, draft, render, put, putSet, fromEst, num, yen, pack};
 })();

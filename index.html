@@ -18,6 +18,11 @@ h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gm);-
 .who{display:inline-block;background:var(--c);color:#111;font-weight:900;font-size:15px;line-height:1.3;padding:2px 10px;border-radius:5px;white-space:nowrap}.sh span.who{font-size:16px;color:#111;margin-left:0}.sh span.who.no{color:#aaa}.who.no{background:none;color:#aaa;outline:1px dashed #888;outline-offset:-1px}
 .pn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.pn button,.pn label{font:inherit;font-size:14px;font-weight:700;min-height:40px;padding:0 12px;border:1px solid var(--g);border-radius:6px;background:none;color:var(--g2);margin:0;display:flex;align-items:center;gap:6px}.pn button.go2{background:var(--g);color:#111}.pn button:disabled{opacity:.3}.pn label{order:2;flex:1 1 130px;flex-direction:column;align-items:stretch;gap:0;border:0;color:var(--mu);font-size:12px;font-weight:400;padding:0}.pn label input{min-height:40px;font-size:14px;padding:0 8px}
 .gj{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.gj button{font:inherit;font-weight:700;font-size:15px;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:var(--c);color:#111}
+.gj button[aria-pressed=false]{background:none;color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.eb{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--g);border-radius:6px;background:none;color:var(--g2)}.pn button.eb.need,.eb.need{background:#c0392b;border-color:#ff8a8a;color:#fff}
+.nd{border:2px solid #ff8a8a;border-radius:8px;padding:8px 10px;margin-bottom:12px;background:#2a1212}.nd b{color:#ff8a8a}.nd button{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;margin-top:6px;text-align:left}
+#endQ{position:fixed;inset:0;z-index:55;background:#000c;display:none;align-items:center;justify-content:center;padding:16px}#endQ.show{display:flex}#endQ>div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:16px;width:100%;max-width:420px}
+#endQ h2{margin:0;font-size:22px;color:var(--g2)}#endQ .d3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}#endQ .d3 button{font:inherit;font-size:17px;font-weight:700;min-height:56px;border:1px solid var(--l);border-radius:8px;background:none;color:var(--ink)}#endQ button[aria-pressed=true]{background:var(--gg);color:#111;border-color:var(--g)}
 .no1{display:inline-block;min-width:26px;text-align:center;font-weight:900;font-size:16px;border-radius:13px;background:var(--ink);color:#111;margin-right:6px}
 .wk{border:1px solid var(--l);margin-bottom:8px;background:var(--p)}.wk h4{margin:0!important;padding:6px 10px;background:#1f1f1f;font-size:15px}.wk .l{display:flex;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--l);border-left:6px solid var(--c)}.wk .l>span:last-child{flex:1}.wk.td h4{color:var(--g2)}
 .ts td,.ts th{padding:8px 4px!important;text-align:right!important}.ts td:first-child,.ts th:first-child{text-align:left!important}.ts tr.t td{border-top:2px solid var(--g)}.ts td{font-variant-numeric:tabular-nums}
@@ -125,7 +130,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <script src="book.js"></script>
 <script>
 {
-let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false;
+let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false,gt=null;
 try{pin=localStorage.getItem('lhdev')||'';me=localStorage.getItem('lhme')||'';gb=localStorage.getItem('lhgb')==='1'}catch(e){}
 if(!/^dev-/.test(pin)){const a=new Uint8Array(16);crypto.getRandomValues(a);pin='dev-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('lhdev',pin)}catch(e){}}
 const $=id=>document.getElementById(id),m=$('m');
@@ -178,7 +183,11 @@ const dateOf={'受付':'u','入庫':'i','納車':'o','請求':'b','入金':'p'};
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const sd=(j,s)=>(j.dt||[])[S.steps.indexOf(s)]||'';// その工程を押した日
 const LONG=14;// 入庫からこの日数を超えたら「長期」
-function late(j){const r=[];// 予定日を過ぎているのに終わっていない
+const need=j=>!!j.k['入庫']&&!closed(j)&&!j.ce;// 入庫しているのに、いつ終わるかが書かれていない車
+const rel=s=>{const n=diff(T,pd(s));return n===0?'今日':n===1?'明日':md(s)};
+const ces=j=>rel(j.ce)+(j.ct?' '+j.ct:'');
+const eb=j=>closed(j)?'':`<button class="eb${need(j)?' need':''}" data-end="${esc(j.id)}">${j.ce?'終わる：'+ces(j):'いつ終わる'}</button>`;
+function late(j){const r=[];if(j.ce===ymd(T)&&j.ct&&!j.k['完成']&&j.ct<new Date().toTimeString().slice(0,5))r.push('予定の'+j.ct+'を過ぎ');// 予定日を過ぎているのに終わっていない
   if(j.ce&&!j.k['完成']&&pd(j.ce)<T)r.push('完成'+diff(pd(j.ce),T)+'日遅れ');
   if(j.oe&&!j.k['納車']&&pd(j.oe)<T)r.push('納車'+diff(pd(j.oe),T)+'日遅れ');
   if(j.ie&&!j.k['入庫']&&pd(j.ie)<T)r.push('入庫予定を'+diff(pd(j.ie),T)+'日過ぎ');return r}
@@ -193,7 +202,7 @@ function card(j){
   <div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
   <div class="cli">${esc(j.c)}</div>
   <div class="q">${esc(j.q||'（依頼内容なし）')}</div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
-  <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label><input type="date" data-f="ce" value="${esc(j.ce||'')}"></div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
+  <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label>${closed(j)?`<input type="date" data-f="ce" value="${esc(j.ce||'')}">`:eb(j).replace('class="eb','style="width:100%" class="eb')}</div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
   <div class="sec">タスク</div><div class="tg">${tg}</div>
   <div class="sec sep">内容</div><div class="kd">${(S.kinds||[]).map(k=>{const on=(j.g||[]).includes(k);return `<button class="${on?'on':''}" style="--sc:${KC[k]||'#c9a24a'}" data-kind="${esc(k)}" aria-pressed="${on}">${esc(k)}</button>`}).join('')}</div>
   ${j.k['納車']&&!j.k['請求']?'<div class="amt"><input type="number" inputmode="numeric" data-f="y" placeholder="請求金額（円）・空でもOK"></div>':''}
@@ -220,8 +229,8 @@ function dayView(){
   if(!isT)sec[3][0]='この日終わった';
   const done=sec[3][1],late_=j=>!past&&late(j).length;
   const it=(j,ctl='',no=0)=>{const st=stAt(j),ev=[];
-    if(j.i===ds)ev.push('この日入庫');if(!past&&!me&&j.pd&&!closed(j)){if(j.pd===ds)ev.push('この日やる');else if(j.pd>ds)ev.push(md(j.pd)+'にやる')}if(j.ie===ds&&!j.k['入庫'])ev.push('入庫予定');if(j.ce===ds&&!j.k['完成'])ev.push(isT?'今日完成予定':'完成予定');if(j.oe===ds&&!j.k['納車'])ev.push(isT?'今日納車予定':'納車予定');
-    const pl=[j.ce?'完成予定 '+md(j.ce)+(sd(j,'完成')?'（'+md(sd(j,'完成'))+'完成）':''):'',j.oe?'納車予定 '+md(j.oe):''].filter(Boolean).join('　');
+    if(j.i===ds)ev.push('この日入庫');if(!past&&!me&&j.pd&&!closed(j)){if(j.pd===ds)ev.push('この日やる');else if(j.pd>ds)ev.push(md(j.pd)+'にやる')}if(j.ie===ds&&!j.k['入庫'])ev.push('入庫予定');if(j.ce===ds&&!j.k['完成'])ev.push((isT?'今日完成予定':'完成予定')+(j.ct?' '+j.ct:''));if(j.oe===ds&&!j.k['納車'])ev.push(isT?'今日納車予定':'納車予定');
+    const pl=[j.ce?'完成予定 '+md(j.ce)+(j.ct?' '+j.ct:'')+(sd(j,'完成')?'（'+md(sd(j,'完成'))+'完成）':''):'',j.oe?'納車予定 '+md(j.oe):''].filter(Boolean).join('　');
     return `<div class="it${late_(j)?' lt':''}" style="--c:${col(j.t)}">${no?`<span class="no1">${no}</span>`:''}<span class="badge" style="--sc:${SC[st]||'#555'}">${esc(st)}</span>${ev.map(e=>`<span class="ev">${e}</span>`).join('')}${past?'':marks(j)} ${(j.g||[]).map(k=>`<span class="ev" style="background:${KC[k]}">${esc(k)}</span>`).join('')}<br><b>${esc(j.m||j.n||'車番なし')}</b>${j.m?' '+esc(j.n):''}　${esc(j.c)}<br><span class="w">${esc(j.q||j.w)}</span>${pl&&!ctl?`<div class="meta">${pl}</div>`:''}${ctl}</div>`};
   const block=g=>{const used=new Set();return sec.map(([h,f])=>{const a=g.filter(j=>!used.has(j)&&f(j));a.forEach(j=>used.add(j));
     a.sort((x,y)=>(!me&&!past?(planned(y)?1:0)-(planned(x)?1:0)||(planned(x)?x.po-y.po:0):0)||(late_(y)?1:0)-(late_(x)?1:0)||(x.ce||'9').localeCompare(y.ce||'9'));return a.length?`<h4>${h}（${a.length}）</h4>`+a.map(j=>it(j)).join(''):''}).join('')};
@@ -232,24 +241,39 @@ function dayView(){
   const inPlH=inPl.length?`<h4>${isT?'今日':'この日'}入庫予定（${inPl.length}）</h4>`+inPl.map(j=>`<div class="it" style="--c:${col(j.t)}"><span class="badge" style="--sc:${SC['入庫待ち']}">入庫待ち</span><span class="ev">${isT?'今日入庫予定':'入庫予定'}</span><br><b>${esc(j.m||j.n||'車番なし')}</b>${j.m?' '+esc(j.n):''}　${esc(j.c)}<br><span class="w">${esc(j.q||j.w)}${j.t?'　['+esc(j.t)+']':''}</span></div>`).join(''):'';
   let body;
   if(me&&!past){ // 自分の予定は自分で決める: やる車を選んで、上下で順番を変える
-    const open=S.jobs.filter(j=>!closed(j)),my=open.filter(j=>j.t===me),pl=my.filter(planned).sort((a,b)=>a.pd.localeCompare(b.pd)||a.po-b.po),un=my.filter(j=>!j.pd),ot=my.filter(j=>j.pd&&!planned(j)).sort((a,b)=>a.pd.localeCompare(b.pd)),fr=open.filter(j=>!j.t),tm=ymd(new Date(T.getTime()+DAY));
+    const open=S.jobs.filter(j=>!closed(j)),my=open.filter(j=>j.t===me),pl=my.filter(planned).sort((a,b)=>a.pd.localeCompare(b.pd)||a.po-b.po),un=my.filter(j=>!j.pd),ot=my.filter(j=>j.pd&&!planned(j)).sort((a,b)=>a.pd.localeCompare(b.pd)),nd=my.filter(need),tm=ymd(new Date(T.getTime()+DAY));
     un.sort((x,y)=>(late(y).length?1:0)-(late(x).length?1:0)||(x.k['入庫']?0:1)-(y.k['入庫']?0:1)||(x.oe||x.ce||'9').localeCompare(y.oe||y.ce||'9'));
-    const ctl=(j,h)=>`<div class="pn" data-pj="${esc(j.id)}">${h}<label>完成予定<input type="date" data-pf="ce" value="${esc(j.ce||'')}"></label><button data-pa="open">カード</button></div>`;
+    const ctl=(j,h)=>`<div class="pn" data-pj="${esc(j.id)}">${eb(j)}${h}<button data-pa="open">カード</button></div>`;
     const day=j=>`<label>別の日<input type="date" data-pf="pd" min="${ymd(T)}" value="${esc(j.pd||'')}"></label>`;
     const set=j=>`<button class="go2" data-pa="set" data-d="${ds}">${isT?'今日やる':'この日にやる'}</button>${isT?`<button data-pa="set" data-d="${tm}">明日やる</button>`:''}${day(j)}`;
     const sc=(t,a,f)=>a.length?`<h4>${t}（${a.length}）</h4>`+a.map(f).join(''):'';
     const rest=js.filter(closed);
-    body=`<div class="sh" style="border-left:8px solid ${col(me)}">${who(me)}<span>${isT?'今日':'この日'}やる ${pl.length}台</span></div>`
+    body=(nd.length?`<div class="nd"><b>いつ終わりますか？（${nd.length}台）</b>${nd.map(j=>`<button class="eb" data-end="${esc(j.id)}"><span>${esc(j.m||j.n||'車番なし')} ${j.m?esc(j.n):''}</span><span>書く</span></button>`).join('')}</div>`:'')
+      +`<div class="sh" style="border-left:8px solid ${col(me)}">${who(me)}<span>${isT?'今日':'この日'}やる ${pl.length}台</span></div>`
       +(pl.length?pl.map((j,i)=>it(j,ctl(j,`<button data-pa="up" aria-label="順番を上げる"${i?'':' disabled'}>▲</button><button data-pa="dn" aria-label="順番を下げる"${i<pl.length-1?'':' disabled'}>▼</button><button data-pa="off">外す</button>${day(j)}`),i+1)).join(''):'<p class="empty" style="padding:14px 0">まだ決めていません</p>')
       +sc('やる日を決めていない車',un,j=>it(j,ctl(j,set(j))))+sc('ほかの日に決めた車',ot,j=>it(j,ctl(j,set(j))))
-      +sc('担当がまだいない車',fr,j=>it(j,`<div class="pn" data-pj="${esc(j.id)}"><button class="go2" data-pa="take">自分がやる</button><button data-pa="open">カード</button></div>`))+block(rest)}
+      +block(rest)}
   else if(me)body=`<div class="sh" style="border-left:8px solid ${col(me)}">${who(me)}</div>`+(block(js)||'<p class="empty">担当の車はありません</p>');
   else{const groups=[...S.staff,''].map(t=>[t,js.filter(j=>(S.staff.includes(j.t)?j.t:'')===t)]).filter(g=>g[1].length);
     body=groups.map(([t,g])=>{const now=g.filter(j=>stAt(j)==='作業中');
-      return `<div class="sh" style="border-left:8px solid ${col(t)}">${who(t)}${past?'':`<span>${isT?'今日':'この日'}やる ${g.filter(planned).length}台</span>`}<span>${now.length?'作業中：'+now.map(j=>esc(j.m||j.n)).join('・'):'作業中の車なし'}</span><span>終わった ${g.filter(done).length}台 / 全${g.length}台</span></div>`+block(g)}).join('')||'<p class="empty">この日、工場にある車はありません</p>'}
+      return `<div class="sh" style="border-left:8px solid ${col(t)}">${who(t)}${past?'':`<span>${isT?'今日':'この日'}やる ${g.filter(planned).length}台</span>`}<span>${now.length?'作業中：'+now.map(j=>esc(j.m||j.n)).join('・'):'作業中の車なし'}</span>${!past&&g.some(need)?`<span style="color:#ff8a8a">終わる日が未記入 ${g.filter(need).length}台</span>`:''}<span>終わった ${g.filter(done).length}台 / 全${g.length}台</span></div>`+block(g)}).join('')||'<p class="empty">この日、工場にある車はありません</p>'}
   return `<div class="dn"><button class="b sm" data-day="-1">前日</button><b>${title}</b><button class="b sm" data-day="1">翌日</button></div>
   <div class="sum"><span>工場の車 <b>${js.length}</b></span><span>作業中 <b>${cnt(j=>stAt(j)==='作業中')}</b></span><span>部品待ち <b>${cnt(j=>stAt(j)==='部品待')}</b></span><span>${isT?'今日':'この日'}終わった <b>${cnt(done)}</b></span>${plans?`<span>予定 <b>${plans}</b></span>`:''}${lt?`<span class="r">遅れ <b style="color:#ff8a8a">${lt}</b></span>`:''}${!isT?'<span><a href="#" data-day="0" style="color:var(--g2)">今日に戻る</a></span>':''}</div>
   <div class="dv">${me&&!past?'':inPlH}${body}</div>`}
+// ===== いつ終わる: 今日・明日・日付と、時刻 =====
+let eq=null;
+function askEnd(j){eq={id:j.id,d:j.ce||'',h:j.ct||''};let b=$('endQ');if(!b){b=document.createElement('div');b.id='endQ';document.body.append(b);
+    b.addEventListener('click',e=>{const x=e.target.closest('button');if(e.target===b)return endClose();if(!x)return;if(x.dataset.d!==undefined){eq.d=x.dataset.d;return endDraw()}if(x.dataset.h!==undefined){eq.h=eq.h===x.dataset.h?'':x.dataset.h;return endDraw()}
+      if(x.dataset.e==='no')return endClose();const j=S.jobs.find(y=>y.id===eq.id),clr=x.dataset.e==='clr',d=clr?'':eq.d,h=clr?'':eq.h;if(!clr&&!d)return toast('日を選んでください',true);endClose();if(!j)return;
+      quick('setField',[j.row,j.id,'end',(d+' '+h).trim()],d?'終わる予定：'+rel(d)+(h?' '+h:''):'終わる予定を消しました',o=>{o.ce=d;o.ct=h})});
+    b.addEventListener('change',e=>{if(e.target.type==='date')eq.d=e.target.value;else eq.h=e.target.value;endDraw()})}
+  b.classList.add('show');endDraw()}
+function endClose(){$('endQ').classList.remove('show');eq=null}
+function endDraw(){const j=S.jobs.find(x=>x.id===eq.id),day=n=>ymd(new Date(T.getFullYear(),T.getMonth(),T.getDate()+n)),ts=Array.from({length:25},(_,i)=>String(8+(i>>1)).padStart(2,'0')+':'+(i%2?'30':'00'));if(eq.h&&!ts.includes(eq.h))ts.push(eq.h);if(!j)return endClose();
+  $('endQ').innerHTML=`<div role="dialog" aria-label="いつ終わりますか"><h2>いつ終わりますか？</h2><b>${esc(j.m||j.n||'車番なし')}</b> ${j.m?esc(j.n):''}　<span class="w">${esc(j.q||j.w)}</span>
+  <div class="d3">${[['今日',0],['明日',1],['あさって',2]].map(([l,n])=>`<button data-d="${day(n)}" aria-pressed="${eq.d===day(n)}">${l}</button>`).join('')}</div><label for="eqd">ほかの日</label><input type="date" id="eqd" value="${esc(eq.d)}">
+  <div class="d3" style="grid-template-columns:repeat(4,1fr);margin-bottom:6px">${['10:00','12:00','15:00','17:00'].map(h=>`<button data-h="${h}" aria-pressed="${eq.h===h}" style="min-height:48px">${+h.slice(0,2)}時</button>`).join('')}</div><label for="eqh">ほかの時刻</label><select id="eqh"><option value="">時刻なし</option>${ts.map(h=>`<option${h===eq.h?' selected':''}>${h}</option>`).join('')}</select>
+  <div class="btns"><button class="b sm" data-e="no" style="flex:1">あとで</button>${j.ce?'<button class="b sm" data-e="clr" style="flex:1">消す</button>':''}<button class="b go" data-e="ok" style="flex:2">決定</button></div></div>`}
 const closed=j=>!!(j.k['完成']||j.k['納車']);// 作業が終わった車
 /** 作業する日を変える。order: その日の新しい並び（id） */
 function plan(j,date,order){const from=j.pd,ids=date?(order||S.jobs.filter(x=>x.pd===date&&x.id!==j.id&&x.t===j.t&&!closed(x)).sort((a,b)=>a.po-b.po).map(x=>x.id).concat(j.id)):[];
@@ -257,7 +281,7 @@ function plan(j,date,order){const from=j.pd,ids=date?(order||S.jobs.filter(x=>x.
 /** 1週間: 日ごとに、だれがどの車をやるか */
 function week(){const js=S.jobs.filter(j=>mine(j)&&!j.k['納車']);let h=seg()+'<div class="dv">';
   for(let k=0;k<7;k++){const d=new Date(T.getFullYear(),T.getMonth(),T.getDate()+k),ds=ymd(d),a=[];
-    js.forEach(j=>{const e=[];if(!closed(j)&&(j.pd===ds||(!k&&j.pd&&j.pd<ds)))e.push('作業');if(j.ie===ds&&!j.k['入庫'])e.push('入庫予定');if(j.ce===ds&&!j.k['完成'])e.push('完成予定');if(j.oe===ds)e.push('納車予定');if(e.length)a.push([j,e])});
+    js.forEach(j=>{const e=[];if(!closed(j)&&(j.pd===ds||(!k&&j.pd&&j.pd<ds)))e.push('作業');if(j.ie===ds&&!j.k['入庫'])e.push('入庫予定');if(j.ce===ds&&!j.k['完成'])e.push('完成予定'+(j.ct?' '+j.ct:''));if(j.oe===ds)e.push('納車予定');if(e.length)a.push([j,e])});
     a.sort(([x,p],[y,q])=>(S.staff.indexOf(x.t)+99)%99-(S.staff.indexOf(y.t)+99)%99||(q[0]==='作業')-(p[0]==='作業')||x.po-y.po);
     h+=`<div class="wk${k?'':' td'}"><h4>${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）${k?'':' 今日'}</h4>${a.map(([j,e])=>`<div class="l" style="--c:${col(j.t)}">${who(j.t)}<span><b>${esc(j.m||j.n||'車番なし')}</b>${j.m?' '+esc(j.n):''}　<span class="w">${esc(j.q||j.w)}</span><br>${e.map(x=>`<span class="ev">${x}</span>`).join('')}${late(j).length?marks(j):''}</span></div>`).join('')}</div>`}
   const un=js.filter(j=>!closed(j)&&!j.pd);
@@ -337,7 +361,8 @@ function render(){
   const byT=!me&&(tab==='on'||tab==='wait'),of=t=>js.filter(j=>(S.staff.includes(j.t)?j.t:'')===t);// 担当別: 担当ごとにまとめて、作業日の順に並べる
   const gbar=byT?`<div class="seg" id="gb">${[['0',tab==='on'?'入庫順':'予定順'],['1','担当別']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${(gb?'1':'0')===v}">${l}</button>`).join('')}</div>`:'';
   if(byT&&gb&&js.length){const g=[...S.staff,''].map(t=>[t,of(t).sort((a,b)=>(a.pd||'9').localeCompare(b.pd||'9')||a.po-b.po)]).filter(x=>x[1].length);
-    m.innerHTML=gbar+(sum?`<div class="sum">${sum}</div>`:'')+`<div class="gj">${g.map(([t,a],i)=>`<button data-gj="${i}" style="--c:${col(t)}">${esc(t||'担当未定')} <b>${a.length}</b></button>`).join('')}</div>`+g.map(([t,a],i)=>`<div class="sh gh" id="g${i}" style="border-left:10px solid ${col(t)}">${who(t)}<span>${a.length}台</span></div>`+a.map(card).join('')).join('');return}
+    if(gt!==null&&!g.some(([t])=>t===gt))gt=null;const show=g.filter(([t])=>gt===null||t===gt);
+    m.innerHTML=gbar+(sum?`<div class="sum">${sum}</div>`:'')+`<div class="gj"><button data-gj="" data-all style="--c:#f2efe8" aria-pressed="${gt===null}">全員</button>${g.map(([t,a])=>`<button data-gj="${esc(t)}" style="--c:${t?col(t):'#aaa'}" aria-pressed="${gt===t}">${esc(t||'担当未定')} <b>${a.length}</b></button>`).join('')}</div>`+show.map(([t,a])=>`<div class="sh gh" style="border-left:10px solid ${col(t)}">${who(t)}<span>${a.length}台</span></div>`+a.map(card).join('')).join('');return}
   m.innerHTML=gbar+(sum?`<div class="sum">${sum}</div>`:'')+(js.map(card).join('')||'<p class="empty">ありません</p>')}
 function shrink(file){return new Promise((ok,ng)=>{const img=new Image(),u=URL.createObjectURL(file);
   img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
@@ -354,16 +379,16 @@ $('me').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 $('fab').addEventListener('click',()=>{tab='new';render();scrollTo(0,0)});
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;if(tab!=='on')sf='';render()});
 m.addEventListener('click',e=>{
+  const en=e.target.closest('[data-end]');if(en){const j=S.jobs.find(x=>x.id===en.dataset.end);if(j)askEnd(j);return}
   const pa=e.target.closest('[data-pa]');
   if(pa){const j=S.jobs.find(x=>x.id===pa.closest('[data-pj]').dataset.pj),a=pa.dataset.pa;if(!j)return;
     if(a==='set')return plan(j,pa.dataset.d);if(a==='off')return plan(j,'');
-    if(a==='take')return quick('setField',[j.row,j.id,'t',me],'担当を'+me+'にしました',x=>x.t=me);
     if(a==='open'){if(!mine(j))me='';tab=j.k['入庫']?'on':'wait';sf='';render();showCard(j.id);return}
     const ds=ymd(dd||T),ids=S.jobs.filter(x=>x.t===me&&!closed(x)&&x.pd&&(x.pd===ds||(ds===ymd(T)&&x.pd<ds))).sort((x,y)=>x.pd.localeCompare(y.pd)||x.po-y.po).map(x=>x.id),i=ids.indexOf(j.id),n=i+(a==='up'?-1:1);
     if(n<0||n>=ids.length)return;[ids[i],ids[n]]=[ids[n],ids[i]];return plan(j,ds,ids)}
   if(e.target.closest('[data-sk]')){tab='book';render();scrollTo(0,0);return}
-  const gt=e.target.closest('#gb button');if(gt){gb=gt.dataset.v==='1';try{localStorage.setItem('lhgb',gb?'1':'0')}catch(x){}render();return}
-  const gj=e.target.closest('[data-gj]');if(gj){scrollTo({top:$('g'+gj.dataset.gj).getBoundingClientRect().top+scrollY-document.querySelector('header').offsetHeight-8,behavior:'smooth'});return}
+  const gm=e.target.closest('#gb button');if(gm){gt=null;gb=gm.dataset.v==='1';try{localStorage.setItem('lhgb',gb?'1':'0')}catch(x){}render();return}
+  const gj=e.target.closest('[data-gj]');if(gj){gt='all' in gj.dataset?null:gj.dataset.gj;render();return}
   const pb=e.target.closest('#per button');if(pb){per=+pb.dataset.v;render();return}
   const fb=e.target.closest('[data-sf]');if(fb){sf=fb.dataset.sf;render();return}
   const mb=e.target.closest('[data-mon]');if(mb){const b=sm||new Date(T.getFullYear(),T.getMonth(),1);sm=new Date(b.getFullYear(),b.getMonth()+(+mb.dataset.mon),1);render();return}
@@ -376,7 +401,7 @@ m.addEventListener('click',e=>{
     const k=S.steps.indexOf(st),later=j&&S.steps.some((s,i)=>i>k&&j.k[s]);
     // オフの工程→そこまでオン／オンで後ろもオン→そこまで戻す（後ろを消す）／オンで一番後ろ→その工程だけオフ
     const mode=tb.getAttribute('aria-pressed')!=='true'?true:later?'back':false;
-    quick('toggle',[+c.dataset.row,c.dataset.id,st,mode,amt],mode===true?`${st}までオンにしました`:mode==='back'?`${st}まで戻しました（後ろの工程を消しました）`:`${st}をオフにしました`,j=>stepLocal(j,st,mode,amt));return}
+    quick('toggle',[+c.dataset.row,c.dataset.id,st,mode,amt],mode===true?`${st}までオンにしました`:mode==='back'?`${st}まで戻しました（後ろの工程を消しました）`:`${st}をオフにしました`,j=>stepLocal(j,st,mode,amt));if(mode===true&&(st==='入庫'||st==='作業中')&&j&&need(j))askEnd(j);return}
   const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.card'),row=+c.dataset.row,id=c.dataset.id;
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
@@ -393,7 +418,7 @@ m.addEventListener('click',e=>{
   if(a==='photos'){const box=c.querySelector('.ph');box.textContent='読み込み中…';
     call('getPhotos',[id],'',ps=>{box.innerHTML=ps.length?ps.map(p=>`<img src="${esc(p)}" alt="">`).join(''):'写真がありません'})}});
 m.addEventListener('change',e=>{if(e.target.dataset.pf){const t=e.target,f=t.dataset.pf,j=S.jobs.find(x=>x.id===t.closest('[data-pj]').dataset.pj);if(!j||(t.value&&t.value<'2020'))return;t.blur();
-    if(f==='pd')plan(j,t.value);else quick('setField',[j.row,j.id,'ce',t.value],'完成予定'+(t.value?'を '+md(t.value)+' にしました':'を消しました'),x=>x.ce=t.value);return}
+    plan(j,t.value);return}
   const t=e.target,c=t.closest('.card');if(!c)return;
   if(t.dataset.f==='t')quick('setField',[+c.dataset.row,c.dataset.id,'t',t.value],'担当を変更しました',j=>j.t=t.value);
   if(t.dataset.f==='ie'||t.dataset.f==='ce'||t.dataset.f==='oe')quick('setField',[+c.dataset.row,c.dataset.id,t.dataset.f,t.value],({ie:'入庫予定',ce:'完成予定',oe:'納車予定'})[t.dataset.f]+(t.value?'を '+md(t.value)+' にしました':'を消しました'),j=>j[t.dataset.f]=t.value);
