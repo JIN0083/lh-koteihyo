@@ -8,6 +8,10 @@
 
   /** 金額の計算。消費税は請求書1枚につき1回だけ四捨五入。target（税込合計）があるときは差額を値引きにして、ぴったり合わせる */
   function calc(v) {
+    if (v.cars) { // まとめ請求書: 車ごとの税込金額を足し、消費税は全部まとめて1回だけ割り戻す（nt: そのうち非課税）
+      const total = sum(v.cars, c => num(c.y)), nt = sum(v.cars, c => num(c.nt)), inc = total - nt, tax = Math.round(inc / 11), bad = v.cars.find(c => !(num(c.y) > 0) || num(c.nt) > num(c.y) || num(c.y) % 1);
+      return {total, nt, inc, tax, base: inc - tax, pay: total, err: bad ? bad.id + ' の金額を確認してください' : ''};
+    }
     const pt = sum(v.lines, parts), lb = sum(v.lines, l => num(l.l)), tx = sum(v.tx, x => num(x.v)), nt = sum(v.nt, x => num(x.v)), ti = sum(v.ti, x => num(x.v)); // ti: 税込で決まっている費用（JAF基準のレッカー代など）
     const sub = pt + lb + tx, r = {pt, lb, tx, nt, ti, sub, err: ''};
     if (String(v.target ?? '').trim() !== '') {
@@ -42,11 +46,13 @@
   function putSet(v, s, price) { s.items.forEach(x => { const it = price.items.find(i => i.n === x.n && (i.t === '作業' || i.t === '部品')); put(v, it || {t: '作業', n: x.n, h: '', l: '', p: '', u: ''}, x.q, price.rate); }); }
 
   /** 管理表の内容から最初の形を作る。金額（税込）が入っていれば、それに合う1行を作る */
-  function draft(j, addr, today) {
+  function draft(j, addr, today, car) {
     const names = String(j.w || j.q || '').split(/[\n、]+/).map(s => s.trim()).filter(Boolean);
     const lines = names.map(n => ({n, q: '', p: '', l: ''}));
     const v = {h: (addr && addr.h) || j.c || '', k: (addr && addr.k) || '様', z: (addr && addr.z) || '', a: (addr && addr.a) || '', d: today, due: '',
       car: j.m || '', no: j.n || '', vin: '', km: '', in: j.i || '', out: j.o || (j.dt || [])[5] || '', sk: '', lines, tx: [], ti: [], nt: [], disc: '', target: '', dep: '', note: ''};
+    // 台帳にある車: 登録番号・車台番号を入れる。車検の仕事では前の満了日を書かない
+    if (car) { v.no = car.no || v.no; v.vin = car.vin; if (!(j.g || []).includes('車検')) v.sk = car.sk; }
     if (j.y > 0) {
       const base = j.y - Math.round(j.y / 11);
       if (lines.length > 1) lines.push({n: '上記作業 一式', q: '', p: '', l: String(base)});
@@ -75,7 +81,8 @@
     const page = () => { c = document.createElement('canvas'); c.width = Math.round(210 * K); c.height = Math.round(297 * K); x = c.getContext('2d'); x.scale(K, K); box(0, 0, 210, 297, '#fff'); pages.push(c); };
     // 明細の列: 内容 | 数量 | 部品単価 | 部品金額 | 技術料
     const cx = {q: 122, p: 143, a: 168, l: R - 2};
-    const head = y => { box(L, y, W, 7.5, INK); [['作業・部品', L + 3, 'left'], ['数量', cx.q, 'right'], ['単価', cx.p, 'right'], ['部品金額', cx.a, 'right'], ['技術料', cx.l, 'right']].forEach(h => text(h[0], h[1], y + 5.1, 3.3, {c: '#fff', b: 1, al: h[2]})); return y + 7.5; };
+    const mh = [['管理番号', L + 3, 'left'], ['車・作業内容', L + 26, 'left'], ['金額（税込）', cx.l, 'right']];
+    const head = y => { box(L, y, W, 7.5, INK); (v.cars ? mh : [['作業・部品', L + 3, 'left'], ['数量', cx.q, 'right'], ['単価', cx.p, 'right'], ['部品金額', cx.a, 'right'], ['技術料', cx.l, 'right']]).forEach(h => text(h[0], h[1], y + 5.1, 3.3, {c: '#fff', b: 1, al: h[2]})); return y + 7.5; };
     page();
     // ---- 上部 ----
     box(0, 0, 210, 3, INK); box(0, 3, 210, .8, GOLD);
@@ -103,10 +110,11 @@
     y = head(y);
     const RH = 6.6, rows = [];
     (v.lines || []).forEach(l => { if (!String(l.n || '').trim() && !num(l.p) && !num(l.l)) return; wrap(l.n, 98, 3.5).forEach((t, i) => rows.push({t, l: i ? null : l})); });
+    (v.cars || []).forEach(o => wrap([[o.car, o.no].filter(Boolean).join(' '), String(o.w || '').replace(/\s*\n\s*/g, '、')].filter(Boolean).join('　'), 118, 3.5).slice(0, 3).forEach((t, i) => rows.push({t, x: L + 26, c: i ? null : o})));
     const FOOT = 92, BOT = 287; // 最後のページに合計・振込先を置く高さ
     let n = 0;
     const row = o => { if (n % 2) box(L, y, W, RH, '#faf8f2');
-      text(o.t, L + 3, y + 4.6, 3.5); const l = o.l;
+      text(o.t, o.x || L + 3, y + 4.6, 3.5); if (o.c) { text(o.c.id, L + 3, y + 4.6, 3.5); text(yen(num(o.c.y)), cx.l, y + 4.6, 3.5, {al: 'right'}); } const l = o.l;
       if (l) { const a = parts(l); if (num(l.p)) { text(String(l.q ?? '').trim() === '' ? '1' : num(l.q), cx.q, y + 4.6, 3.5, {al: 'right'}); text(yen(num(l.p)), cx.p, y + 4.6, 3.5, {al: 'right'}); text(yen(a), cx.a, y + 4.6, 3.5, {al: 'right'}); }
         if (num(l.l)) text(yen(num(l.l)), cx.l, y + 4.6, 3.5, {al: 'right'}); }
       rule(L, y + RH, W); y += RH; n++; };
@@ -117,8 +125,9 @@
     // ---- 合計 ----
     y += 3; const top = y, mx = 108;
     const kv = (a, b, o = {}) => { if (o.bg) box(mx, y, R - mx, 6.6, o.bg); text(a, mx + 2, y + 4.7, 3.5, {b: o.b, c: o.c}); text(b, R - 2, y + 4.8, o.b ? 4.1 : 3.6, {al: 'right', b: o.b, c: o.c}); rule(mx, y + 6.6, R - mx); y += 6.6; };
+    if (v.cars) { kv('台数', v.cars.length + ' 台'); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); if (r.nt) kv('非課税（法定費用など）', yen(r.nt)); } else {
     kv('部品計', yen(r.pt)); kv('技術料計', yen(r.lb)); if (r.tx) kv('課税諸費用', yen(r.tx)); if (r.disc) kv('値引き', '-' + yen(r.disc));
-    if (r.ti) { kv('税込の費用', yen(r.ti)); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); } else { kv('10%対象（税抜）', yen(r.base)); kv('消費税（10%）', yen(r.tax)); } if (r.nt) kv('非課税諸費用', yen(r.nt));
+    if (r.ti) { kv('税込の費用', yen(r.ti)); kv('10%対象（税込）', yen(r.inc)); kv('　うち消費税（10%）', yen(r.tax)); } else { kv('10%対象（税抜）', yen(r.base)); kv('消費税（10%）', yen(r.tax)); } if (r.nt) kv('非課税諸費用', yen(r.nt)); }
     if (r.dep) { kv('合計（税込）', yen(r.total)); kv('預り金', '-' + yen(r.dep)); }
     kv(est ? 'お見積金額' : 'ご請求金額', '¥' + yen(r.pay), {b: 1, bg: INK, c: '#fff'});
     // 諸費用の内訳
@@ -155,12 +164,12 @@
     ui(); X = ctx; const me = st = {v: null, co: null, est: !!ctx.est, mark: true, dirty: false, view: 'edit'};
     el.classList.add('show'); document.body.style.overflow = 'hidden'; el.scrollTop = 0;
     el.innerHTML = '<div class="in"><div class="ih"><h2>' + W() + '</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
-    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.eo = d.est;
+    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
       const old = st.est ? d.est : d.inv; st.src = old ? 'old' : !st.est && d.est ? 'est' : 'job';
       st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; edit(); }
     catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); close(); } }
   };
-  function fresh() { const v = draft(X.job, st.addr, X.today); if (st.est) { v.out = ''; v.due = plus(X.today, 30); } return v; }
+  function fresh() { const v = draft(X.job, st.addr, X.today, st.car); if (st.est) { v.out = ''; v.due = plus(X.today, 30); } return v; }
   function close() { st = null; el.classList.remove('show'); el.innerHTML = ''; document.body.style.overflow = ''; }
   const e_ = s => X.esc(s);
   const fld = (k, l, o = '') => `<div><label for="iv_${k}">${l}</label><input id="iv_${k}" data-k="${k}" value="${e_(st.v[k])}" ${o}></div>`;
@@ -231,12 +240,16 @@
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="edit">直す</button></div><div class="pv" style="margin-top:12px">${st.pages.map((p, i) => `<img alt="${W()} ${i + 1}ページ目" src="${p.toDataURL('image/jpeg', .8)}">`).join('')}</div>
     ${st.est ? '<p class="w">見積書は車のフォルダに入れるだけで、管理表の請求金額と進捗は変わりません。</p>' : `<label class="ck"><input type="checkbox" data-x="mark"${st.mark ? ' checked' : ''}> 進捗を「請求」まで進める</label><p class="w">外すと、請求金額だけを管理表に入れます。</p>`}</div>
     <div class="bar2"><div><div class="tot"><b>¥${yen(r.pay)}</b></div><button class="b go" data-x="save" style="flex:none">PDFで保存</button></div></div>`; }
+  function pack(pages, mkPdf) {
+    const pg = pages.map(p => { const bin = atob(p.toDataURL('image/jpeg', .9).split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return {b: u, w: p.width, h: p.height}; });
+    const pdf = mkPdf(pg, 0); let s = ''; for (let i = 0; i < pdf.length; i += 32768) s += String.fromCharCode.apply(null, pdf.subarray(i, i + 32768));
+    return {pdf, b64: btoa(s)};
+  }
   async function save(b) {
     b.disabled = true; b.textContent = '保存中…'; const me = st, r = calc(st.v);
     try {
-      const pg = st.pages.map(p => { const bin = atob(p.toDataURL('image/jpeg', .9).split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return {b: u, w: p.width, h: p.height}; });
-      const pdf = X.mkPdf(pg, 0); let s = ''; for (let i = 0; i < pdf.length; i += 32768) s += String.fromCharCode.apply(null, pdf.subarray(i, i + 32768));
-      const d = await X.api('saveInv', [X.job.row, X.job.id, {est: st.est, v: st.v, c: X.job.c, base: r.base, tax: r.tax, nt: r.nt, total: r.total, pay: r.pay, mark: st.mark}, btoa(s)]);
+      const {pdf, b64} = pack(st.pages, X.mkPdf);
+      const d = await X.api('saveInv', [X.job.row, X.job.id, {est: st.est, v: st.v, c: X.job.c, base: r.base, tax: r.tax, nt: r.nt, total: r.total, pay: r.pay, mark: st.mark}, b64]);
       if (d.data) X.done(d.data); if (st !== me) return; st.dirty = false; st.file = new File([pdf], d.name, {type: 'application/pdf'}); const url = URL.createObjectURL(st.file);
       const share = navigator.canShare && navigator.canShare({files: [st.file]});
       el.innerHTML = `<div class="in"><div class="ih"><h2>保存しました</h2><button class="b sm" data-x="close">閉じる</button></div><p>${e_(d.where)}の車のフォルダに入れました。</p><p class="w" style="word-break:break-all">${e_(d.name)}</p>
@@ -260,5 +273,5 @@
     else if (d.x === 'del') v[d.a].splice(+d.i, 1); else return;
     st.dirty = true; edit(); el.scrollTop = top; if (f) el.querySelector(f).focus();
   }
-  window.LHInvoice = {calc, draft, render, put, putSet, fromEst};
+  window.LHInvoice = {calc, draft, render, put, putSet, fromEst, num, yen, pack};
 })();

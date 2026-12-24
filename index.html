@@ -115,6 +115,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <div id="cam"><video playsinline muted autoplay></video><div class="info" id="camInfo"></div><div class="flash"></div>
 <div class="thumbs" id="docThumbs"></div><div class="dbar"><button type="button" id="docUndo">1枚消す</button><button type="button" id="docAlbum">アルバムから</button><button type="button" class="go" id="docSave" disabled>PDFで保存 (0)</button></div><input type="file" accept="image/*" multiple id="docFile" hidden><div class="kinds" id="docKinds"><p>書類の種類は？</p><button type="button" data-dk="車検証">車検証</button><button type="button" data-dk="部品伝票">部品伝票</button><button type="button" data-dk="見積書">見積書</button><button type="button" data-dk="請求書">請求書</button><button type="button" data-dk="その他">その他</button><button type="button" class="cx" data-dk="">やめる</button></div><div class="cbar"><button type="button" id="camClose">閉じる</button><button type="button" class="shut" id="camShot" aria-label="撮影"></button><button type="button" id="camFlip">切替</button></div></div>
 <script src="invoice.js"></script>
+<script src="book.js"></script>
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=31,dd=null,nk=[],sf='',sm=null;
@@ -127,7 +128,7 @@ const now=new Date(),T=new Date(now.getFullYear(),now.getMonth(),now.getDate()),
 const diff=(a,b)=>Math.round((b-a)/DAY),md=s=>{const d=pd(s);return d?(d.getMonth()+1)+'/'+d.getDate():''};
 const pal=['#c9a24a','#5fa8d3','#7cc489','#d98bb0','#e0864a','#a993d6'];
 const col=t=>{const i=S.staff.indexOf(t);return i<0?'#777':pal[i%pal.length]};
-const TABS=[['today','今日'],['on','入庫中'],['wait','入庫待ち'],['sch','スケジュール'],['done','納車済'],['stat','集計'],['new','＋受付']];
+const TABS=[['today','今日'],['on','入庫中'],['wait','入庫待ち'],['sch','スケジュール'],['done','納車済'],['money','請求・入金'],['book','台帳'],['stat','集計'],['new','＋受付']];
 // ボタンの色（オンのとき）
 const KC={'車検':'#5fa8d3','一般整備':'#7cc489','板金':'#e0864a'};
 const SC={'受付':'#9a9a9a','入庫待ち':'#b49a6c','入庫':'#c9a24a','部品待':'#e0864a','作業中':'#5fa8d3','完成':'#7cc489','納車待':'#5fc4b8','納車':'#e6c877','請求':'#d98bb0','入金':'#a993d6'};
@@ -273,12 +274,18 @@ function newForm(){const F=S.form,cl=[...new Set(S.jobs.map(j=>j.c))].filter(Boo
  <div class="btns"><button class="b go" id="nadd">登録する</button></div></div>`}
 function nav(){const cnt=k=>S.jobs.filter(j=>mine(j)&&lists[k](j)).length;
  $('nav').innerHTML=TABS.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===tab}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
+const api=(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data});
+const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPdf(){return window.mkPdf},refresh:()=>quiet(),
+  receive:v=>{tab='new';render();if($('nc'))$('nc').value=v.c;if($('nn'))$('nn').value=v.n;if($('nm'))$('nm').value=v.m;scrollTo(0,0)}};// 台帳の車で受付
+function skBar(){const a=(S.sk||[]).filter(c=>c.st!=='連絡済み');if(!a.length)return '';const o=a.filter(c=>c.d<0).length;// 車検満了日のお知らせ
+  return `<button class="b alt" data-sk style="width:100%;margin-bottom:10px;text-align:left;font-size:15px">車検が近い車 ${a.length}台${o?`<span class="late">満了日を過ぎた車 ${o}台</span>`:''}</button>`}
 function render(){
   $('me').innerHTML=`<option value="">全員</option>`+S.staff.map(s=>`<option${s===me?' selected':''}>${esc(s)}</option>`).join('');
   nav();
-  $('fab').hidden=tab==='new';
+  $('fab').hidden=['new','book','money'].includes(tab);
   if(tab==='new'){m.innerHTML=newForm();$('nadd').onclick=addNew;return}
-  if(tab==='today'){m.innerHTML=dayView();return}
+  if(tab==='book'||tab==='money'){if(window.LHBook)LHBook.show(tab,bookCtx);else m.innerHTML='<p class="empty">画面を開き直してください</p>';return}
+  if(tab==='today'){m.innerHTML=skBar()+dayView();return}
   if(tab==='stat'){m.innerHTML=stats();return}
   if(tab==='sch'){if(per==='day')per=31;m.innerHTML=gantt();const g=m.querySelector('.gantt');if(g)g.scrollLeft=g.scrollWidth;return}
   let js=S.jobs.filter(j=>mine(j)&&lists[tab](j));
@@ -305,6 +312,7 @@ $('me').addEventListener('change',e=>{me=e.target.value;try{localStorage.setItem
 $('fab').addEventListener('click',()=>{tab='new';render();scrollTo(0,0)});
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;if(tab!=='on')sf='';render()});
 m.addEventListener('click',e=>{
+  if(e.target.closest('[data-sk]')){tab='book';render();scrollTo(0,0);return}
   const pb=e.target.closest('#per button');if(pb){per=pb.dataset.v==='day'?'day':+pb.dataset.v;render();return}
   const fb=e.target.closest('[data-sf]');if(fb){sf=fb.dataset.sf;render();return}
   const mb=e.target.closest('[data-mon]');if(mb){const b=sm||new Date(T.getFullYear(),T.getMonth(),1);sm=new Date(b.getFullYear(),b.getMonth()+(+mb.dataset.mon),1);render();return}
@@ -324,7 +332,7 @@ m.addEventListener('click',e=>{
   if(a==='doc'){openCam(c,'doc');return}
   if(a==='inv'||a==='est'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
     openInvoice({job:{...j},est:a==='est',today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,done:d=>{if(!Q.length&&!qRun){S=d;render()}else quiet()},
-      api:(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data})});return}
+      api});return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
   if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
