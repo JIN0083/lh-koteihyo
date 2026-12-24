@@ -17,6 +17,7 @@ h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gm);-
 #me[hidden]{display:none}#me button{flex:none;font:inherit;font-size:15px;font-weight:700;min-height:40px;padding:0 12px;border:2px solid var(--c);border-radius:8px;background:none;color:var(--c)}#me button[aria-pressed=true]{background:var(--c);color:#111}
 .who{display:inline-block;background:var(--c);color:#111;font-weight:900;font-size:15px;line-height:1.3;padding:2px 10px;border-radius:5px;white-space:nowrap}.sh span.who{font-size:16px;color:#111;margin-left:0}.sh span.who.no{color:#aaa}.who.no{background:none;color:#aaa;outline:1px dashed #888;outline-offset:-1px}
 .pn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.pn button,.pn label{font:inherit;font-size:14px;font-weight:700;min-height:40px;padding:0 12px;border:1px solid var(--g);border-radius:6px;background:none;color:var(--g2);margin:0;display:flex;align-items:center;gap:6px}.pn button.go2{background:var(--g);color:#111}.pn button:disabled{opacity:.3}.pn label{order:2;flex:1 1 130px;flex-direction:column;align-items:stretch;gap:0;border:0;color:var(--mu);font-size:12px;font-weight:400;padding:0}.pn label input{min-height:40px;font-size:14px;padding:0 8px}
+.gj{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.gj button{font:inherit;font-weight:700;font-size:15px;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:var(--c);color:#111}
 .no1{display:inline-block;min-width:26px;text-align:center;font-weight:900;font-size:16px;border-radius:13px;background:var(--ink);color:#111;margin-right:6px}
 .wk{border:1px solid var(--l);margin-bottom:8px;background:var(--p)}.wk h4{margin:0!important;padding:6px 10px;background:#1f1f1f;font-size:15px}.wk .l{display:flex;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--l);border-left:6px solid var(--c)}.wk .l>span:last-child{flex:1}.wk.td h4{color:var(--g2)}
 .ts td,.ts th{padding:8px 4px!important;text-align:right!important}.ts td:first-child,.ts th:first-child{text-align:left!important}.ts tr.t td{border-top:2px solid var(--g)}.ts td{font-variant-numeric:tabular-nums}
@@ -124,8 +125,8 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <script src="book.js"></script>
 <script>
 {
-let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null;
-try{pin=localStorage.getItem('lhdev')||'';me=localStorage.getItem('lhme')||''}catch(e){}
+let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false;
+try{pin=localStorage.getItem('lhdev')||'';me=localStorage.getItem('lhme')||'';gb=localStorage.getItem('lhgb')==='1'}catch(e){}
 if(!/^dev-/.test(pin)){const a=new Uint8Array(16);crypto.getRandomValues(a);pin='dev-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('lhdev',pin)}catch(e){}}
 const $=id=>document.getElementById(id),m=$('m');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -191,7 +192,7 @@ function card(j){
   <div class="cx"></div>${marks(j)?`<div style="margin-top:4px">${marks(j)}</div>`:''}
   <div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
   <div class="cli">${esc(j.c)}</div>
-  <div class="q">${esc(j.q||'（依頼内容なし）')}</div>${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
+  <div class="q">${esc(j.q||'（依頼内容なし）')}</div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
   <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label><input type="date" data-f="ce" value="${esc(j.ce||'')}"></div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
   <div class="sec">タスク</div><div class="tg">${tg}</div>
   <div class="sec sep">内容</div><div class="kd">${(S.kinds||[]).map(k=>{const on=(j.g||[]).includes(k);return `<button class="${on?'on':''}" style="--sc:${KC[k]||'#c9a24a'}" data-kind="${esc(k)}" aria-pressed="${on}">${esc(k)}</button>`}).join('')}</div>
@@ -333,7 +334,11 @@ function render(){
   if(tab==='on'){const all=S.jobs.filter(j=>mine(j)&&lists.on(j)),lt=all.filter(j=>late(j).length).length;
     sum=`<span data-sf="" class="${sf?'':'sel'}">すべて <b>${all.length}</b></span>`+['部品待','作業中','完成','納車待'].map(s=>`<span data-sf="${s}" class="${sf===s?'sel':''}">${s==='部品待'?'部品待ち':s} <b>${all.filter(j=>j.s===s).length}</b></span>`).join('')+(lt?`<span data-sf="遅れ" class="r${sf==='遅れ'?' sel':''}">遅れ <b>${lt}</b></span>`:'')}
   if(tab==='done'){sum=`<span>未請求 <b>${js.filter(j=>!j.b).length}</b></span><span>入金待ち <b>${js.filter(j=>j.b&&!j.p).length}</b></span>`}
-  m.innerHTML=(sum?`<div class="sum">${sum}</div>`:'')+(js.map(card).join('')||'<p class="empty">ありません</p>')}
+  const byT=!me&&(tab==='on'||tab==='wait'),of=t=>js.filter(j=>(S.staff.includes(j.t)?j.t:'')===t);// 担当別: 担当ごとにまとめて、作業日の順に並べる
+  const gbar=byT?`<div class="seg" id="gb">${[['0',tab==='on'?'入庫順':'予定順'],['1','担当別']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${(gb?'1':'0')===v}">${l}</button>`).join('')}</div>`:'';
+  if(byT&&gb&&js.length){const g=[...S.staff,''].map(t=>[t,of(t).sort((a,b)=>(a.pd||'9').localeCompare(b.pd||'9')||a.po-b.po)]).filter(x=>x[1].length);
+    m.innerHTML=gbar+(sum?`<div class="sum">${sum}</div>`:'')+`<div class="gj">${g.map(([t,a],i)=>`<button data-gj="${i}" style="--c:${col(t)}">${esc(t||'担当未定')} <b>${a.length}</b></button>`).join('')}</div>`+g.map(([t,a],i)=>`<div class="sh gh" id="g${i}" style="border-left:10px solid ${col(t)}">${who(t)}<span>${a.length}台</span></div>`+a.map(card).join('')).join('');return}
+  m.innerHTML=gbar+(sum?`<div class="sum">${sum}</div>`:'')+(js.map(card).join('')||'<p class="empty">ありません</p>')}
 function shrink(file){return new Promise((ok,ng)=>{const img=new Image(),u=URL.createObjectURL(file);
   img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};img.onerror=()=>ng('写真を読めませんでした');img.src=u})}
@@ -357,6 +362,8 @@ m.addEventListener('click',e=>{
     const ds=ymd(dd||T),ids=S.jobs.filter(x=>x.t===me&&!closed(x)&&x.pd&&(x.pd===ds||(ds===ymd(T)&&x.pd<ds))).sort((x,y)=>x.pd.localeCompare(y.pd)||x.po-y.po).map(x=>x.id),i=ids.indexOf(j.id),n=i+(a==='up'?-1:1);
     if(n<0||n>=ids.length)return;[ids[i],ids[n]]=[ids[n],ids[i]];return plan(j,ds,ids)}
   if(e.target.closest('[data-sk]')){tab='book';render();scrollTo(0,0);return}
+  const gt=e.target.closest('#gb button');if(gt){gb=gt.dataset.v==='1';try{localStorage.setItem('lhgb',gb?'1':'0')}catch(x){}render();return}
+  const gj=e.target.closest('[data-gj]');if(gj){scrollTo({top:$('g'+gj.dataset.gj).getBoundingClientRect().top+scrollY-document.querySelector('header').offsetHeight-8,behavior:'smooth'});return}
   const pb=e.target.closest('#per button');if(pb){per=+pb.dataset.v;render();return}
   const fb=e.target.closest('[data-sf]');if(fb){sf=fb.dataset.sf;render();return}
   const mb=e.target.closest('[data-mon]');if(mb){const b=sm||new Date(T.getFullYear(),T.getMonth(),1);sm=new Date(b.getFullYear(),b.getMonth()+(+mb.dataset.mon),1);render();return}
