@@ -368,7 +368,7 @@ function draw(){
   if(tab==='on'){if(sf==='遅れ')js=js.filter(j=>late(j).length);else if(sf)js=js.filter(j=>j.s===sf);
     js.sort(sf==='部品待'?(a,b)=>(sd(a,'部品待')||a.i).localeCompare(sd(b,'部品待')||b.i):(a,b)=>a.i.localeCompare(b.i))}
   if(tab==='wait')js.sort((a,b)=>(a.ie||'9').localeCompare(b.ie||'9')||(a.u||'').localeCompare(b.u||''));// 入庫予定日の近い順
-  if(tab==='done')js=js.sort((a,b)=>(!!a.p-!!b.p)||(!!a.b-!!b.b)||b.o.localeCompare(a.o)).slice(0,40);
+  if(tab==='done')js=js.filter(j=>!j.p||j.p>=ymd(T)).sort((a,b)=>(!!a.p-!!b.p)||(!!a.b-!!b.b)||b.o.localeCompare(a.o)).slice(0,40);
   let sum='';
   if(tab==='on'){const all=S.jobs.filter(j=>mine(j)&&lists.on(j)),lt=all.filter(j=>late(j).length).length;
     sum=`<span data-sf="" class="${sf?'':'sel'}">すべて <b>${all.length}</b></span>`+['部品待','作業中','完成','納車待'].map(s=>`<span data-sf="${s}" class="${sf===s?'sel':''}">${s==='部品待'?'部品待ち':s} <b>${all.filter(j=>j.s===s).length}</b></span>`).join('')+(lt?`<span data-sf="遅れ" class="r${sf==='遅れ'?' sel':''}">遅れ <b>${lt}</b></span>`:'')}
