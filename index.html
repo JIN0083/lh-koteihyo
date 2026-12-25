@@ -151,22 +151,34 @@ const API='https://script.google.com/macros/s/AKfycbyCZjx04FKrK279SqTNrMIPXLadQ4
 function call(fn,args,ok,cb){m.classList.add('busy');
   const fail=e=>{m.classList.remove('busy');const t=String(e&&e.message||e);if(/未申請|未承認|合言葉/.test(t))return askPin(t);toast(t,true)};
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);S=d;$('at').textContent=d.at+' 更新';if(ok)toast(ok);render()})
+  .then(r=>r.json()).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);setS(d);if(ok)toast(ok);render()})
   .catch(()=>fail('通信できませんでした。電波を確認してください'))}
 // 押した結果はすぐ画面に出し、管理表への書き込みは後ろで順番に送る（画面を止めない）
+// 最後に読んだ一覧をこの端末に置き、次に開いたときはまずそれを出す（通信を待たない）。承認が外れたら消す
+const KEEP='lhlist';let ver=0,first=false;
+function setS(d){S=d;first=false;$('at').textContent=d.at+' 更新';try{localStorage.setItem(KEEP,JSON.stringify({v:1,t:Date.now(),d}))}catch(e){}if(!WARM)setTimeout(warm,300)}
+function boot(){let o=null;try{o=JSON.parse(localStorage.getItem(KEEP)||'null')}catch(e){}
+  if(!o||o.v!==1||!(Date.now()-o.t<3*DAY)||!o.d||!Array.isArray(o.d.jobs))return call('getData',[]);
+  S=o.d;first=true;$('at').textContent=S.at+' の内容・更新中…';render();quiet()}
 const Q=[];let qRun=false;
 const typing=()=>tab==='new'||document.activeElement?.matches('input,textarea');// 受付の入力中も、裏の更新で書いた内容を消さない
 function quick(fn,args,ok,apply){const j=S.jobs.find(x=>x.id===args[1]);if(j&&apply){apply(j);j.s=S.steps.reduce((a,s)=>j.k[s]?s:a,'')||'未受付'}
-  if(ok)toast(ok);if(!typing())render();Q.push([fn,args]);sync();setBusyDot()}
+  if(ok)toast(ok);if(!typing())render();ver++;Q.push([fn,args]);sync();setBusyDot()}
 function setBusyDot(){$('at').classList.toggle('sync',Q.length>0||qRun)}
-function sync(){if(qRun||!Q.length)return;qRun=true;const [fn,args]=Q.shift();
-  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
-  .then(r=>r.json()).then(r=>{qRun=false;if(!r.ok){Q.length=0;toast(r.error||'保存できませんでした',true);setBusyDot();return quiet()}
-    if(!Q.length){S=r.data;$('at').textContent=r.data.at+' 更新';if(!typing())render()}setBusyDot();sync()})
-  .catch(()=>{qRun=false;Q.unshift([fn,args]);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
-// 画面を止めずに最新の管理表を読む（1分ごと）
-function quiet(){if(qRun||Q.length)return;fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'getData',args:[pin]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok||qRun||Q.length)return;S=r.data;$('at').textContent=r.data.at+' 更新';if(!typing())render()}).catch(()=>{})}
+// たまっている分は、まとめて1回で送る。受付（cb があるもの）だけは1件ずつ
+function sync(){if(qRun||!Q.length)return;qRun=true;let k=1;if(!Q[0][2])while(k<Q.length&&k<50&&!Q[k][2])k++;
+  const it=Q.splice(0,k),[fn,args,cb,ng]=k>1?['multi',[it.map(a=>[a[0],a[1]])]]:it[0];
+  post(fn,args).then(r=>{qRun=false;if(!r.ok){if(ng)ng();else Q.length=0;toast(r.error||'保存できませんでした',true);setBusyDot();sync();return quiet()}
+    if(!Q.length&&r.data){setS(r.data);if(!cb&&!typing())render()}setBusyDot();if(cb)cb(r.data);sync()})
+  .catch(()=>{qRun=false;Q.unshift(...it);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
+const post=(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json());
+// 画面を止めずに最新の管理表を読む（1分ごと）。読んでいる間に何か押されたら、その古い内容は使わない
+function quiet(){if(qRun||Q.length)return;const v0=ver;post('getData',[])
+  .then(r=>{if(!r.ok){if(/未申請|未承認|合言葉/.test(r.error)){try{localStorage.removeItem(KEEP)}catch(e){}S.jobs=[];askPin(r.error)}return}
+    if(qRun||Q.length||ver!==v0)return;const was=first;setS(r.data);if(!typing()&&!(m.querySelector('details[open]')&&!was))render()}).catch(()=>{if(first){$('at').textContent=S.at+' の内容';toast('通信できませんでした。前回の内容を出しています',true)}})}
+// 見積書・請求書と台帳は、手が空いたときに先に読んでおく
+let WARM=null,warmT=0;
+function warm(){if(Date.now()-warmT<20000)return;warmT=Date.now();const v0=ver;post('invAll',[]).then(r=>{if(r.ok&&v0===ver)WARM=r.data}).catch(()=>{});if(window.LHBook&&LHBook.warm&&(can('book')||can('money')))LHBook.warm(api)}
 function stepLocal(j,st,mode,amt){const k=S.steps.indexOf(st),td=ymd(T);j.dt=j.dt||S.steps.map(()=>'');
   S.steps.forEach((s,i)=>{if(mode===true?(i<=k&&!j.dt[i]):mode==='back'?(i===k&&!j.dt[i]):false)j.dt[i]=td;if(mode==='back'?i>k:mode===false?i>=k:false)j.dt[i]='';
     j.k[s]=!!j.dt[i];if(dateOf[s])j[dateOf[s]]=j.dt[i]});
@@ -333,13 +345,14 @@ function newForm(){const F=S.form,cl=[...new Set(S.jobs.map(j=>j.c))].filter(Boo
  <div class="btns"><button class="b alt" data-day="0" style="flex:none">やめる</button><button class="b go" id="nadd">登録する</button></div></div>`}
 function nav(){const cnt=k=>S.jobs.filter(j=>mine(j)&&lists[k](j)).length;
  $('nav').innerHTML=TABS.filter(([v])=>can(v)).map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===(tab==='new'?'today':tab)}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
-const api=(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.data});
+const api=(fn,args)=>{if(fn==='saveDraft'||fn==='saveInv'){ver++;if(WARM)delete WARM.m[args[fn==='saveInv'?1:0]]}return post(fn,args).then(r=>{if(!r.ok)throw new Error(r.error);if(fn==='saveCar'||fn==='saveClient')WARM=null;return r.data})};
 const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPdf(){return window.mkPdf},refresh:()=>quiet(),
   receive:v=>{tab='new';render();if($('nc'))$('nc').value=v.c;if($('nn'))$('nn').value=v.n;if($('nm'))$('nm').value=v.m;scrollTo(0,0)}};// 台帳の車で受付
 const can=v=>!['book','money'].includes(v)||!!(S.see&&S.see[v]);// 見られる画面（管理表の「利用者」で決める）
 function skBar(){const a=(S.sk||[]).filter(c=>c.st!=='連絡済み');if(!a.length)return '';const o=a.filter(c=>c.d<0).length;// 車検満了日のお知らせ
   return `<button class="b alt" data-sk ${can('book')?'':'disabled'} style="width:100%;margin-bottom:10px;text-align:left;font-size:15px">車検が近い車 ${a.length}台${o?`<span class="late">満了日を過ぎた車 ${o}台</span>`:''}</button>`}
-function render(){
+function render(){draw();if(PEND.length&&['today','on','wait'].includes(tab))m.insertAdjacentHTML('afterbegin',PEND.map(j=>`<div class="card" style="--c:${col(j.t)}"><div class="hd"><span>${who(j.t)}　登録中…</span></div><div class="car">${esc(j.m||j.n)}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div><div class="cli">${esc(j.c)}</div></div>`).join(''))}
+function draw(){
   if(me&&S.staff.length&&!S.staff.includes(me))me='';
   {const b=$('me'),x=b.scrollLeft;b.innerHTML=['',...S.staff].map(s=>`<button data-me="${esc(s)}" style="--c:${s?col(s):'#f2efe8'}" aria-pressed="${s===me}">${esc(s||'全員')}</button>`).join('');b.scrollLeft=x;b.hidden=['book','money','new'].includes(tab)}
   if(!can(tab))tab='today';nav();
@@ -367,14 +380,21 @@ function render(){
 function shrink(file){return new Promise((ok,ng)=>{const img=new Image(),u=URL.createObjectURL(file);
   img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};img.onerror=()=>ng('写真を読めませんでした');img.src=u})}
-async function upload(row,id,files){for(let i=0;i<files.length;i++){toast(`写真を送信中 ${i+1}/${files.length}`);
-  const d=await shrink(files[i]);await new Promise(r=>call('addPhoto',[row,id,d],i==files.length-1?'写真を保存しました':'',x=>{S=x;r()}))}render();toast('写真を保存しました')}
+async function upload(row,id,files){let n=0;// 送っている間も、ほかの操作ができる
+  for(let i=0;i<files.length;i++){toast(`写真を送信中 ${i+1}/${files.length}`);
+    try{await api('addPhoto',[row,id,await shrink(files[i])]);n++}catch(e){toast('写真を保存できませんでした: '+(e&&e.message||e),true)}}
+  if(n){const j=S.jobs.find(x=>x.id===id);if(j)j.f=1;ver++;if(!typing())render();if(n===files.length)toast('写真を保存しました');quiet()}}
 function showCard(id){setTimeout(()=>{const el=document.querySelector('.card[data-id="'+CSS.escape(id)+'"]');if(el){el.classList.add('new');scrollTo({top:el.getBoundingClientRect().top+scrollY-document.querySelector('header').offsetHeight-8,behavior:'smooth'})}},60)}
 function addNew(){const v=k=>$(k)?$(k).value.trim():'';const j={c:v('nc'),n:v('nn'),m:v('nm'),q:v('nq'),t:v('nt'),x:v('nx'),inNow:$('ni')?$('ni').checked:false,ie:$('ni')&&!$('ni').checked?v('nie'):'',fd:true,g:nk};
   if(!j.c&&!j.n)return toast('依頼者か車番を入れてください',true);const files=$('np')?[...$('np').files]:[];
-  call('addJob',[j],'',d=>{S=d;nk=[];toast(d.newId+' を登録しました'+(j.fd?'（フォルダも作成）':''));tab=j.inNow?'on':'wait';sf='';render();
-   showCard(d.newId); // 登録した車のカードまで動かして、すぐ写真を撮れるように
-   const r=S.jobs.find(x=>x.id===d.newId);if(files.length&&r)upload(r.row,r.id,files)})}
+  // 登録は後ろで送り、すぐ次の画面に進む。管理番号が決まったらカードになる
+  j.key=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');PEND.push(j);nk=[];tab=j.inNow?'on':'wait';sf='';render();scrollTo(0,0);const at=tab;
+  const drop=()=>{const i=PEND.indexOf(j);if(i>=0)PEND.splice(i,1)};
+  ver++;Q.push(['addJob',[j],d=>{drop();const r=d.jobs.find(x=>x.id===d.newId);if(r&&!S.jobs.some(x=>x.id===r.id))S.jobs.push(r);toast(d.newId+' を登録しました');
+    if(!typing())render();if(tab===at&&!typing())showCard(d.newId); // 登録した車のカードまで動かして、すぐ写真を撮れるように
+    post('addDone',[]).catch(()=>{});if(files.length&&r)upload(r.row,r.id,files)},
+   ()=>{drop();if(tab!=='new'){nk=j.g;tab='new';render();Object.entries({nc:j.c,nn:j.n,nm:j.m,nq:j.q,nt:j.t,nx:j.x}).forEach(([k,x])=>{if($(k))$(k).value=x})}}]);sync();setBusyDot()}
+const PEND=[];// 登録中の車
 $('me').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;me=b.dataset.me;try{localStorage.setItem('lhme',me)}catch(x){}render()});
 $('fab').addEventListener('click',()=>{tab='new';render();scrollTo(0,0)});
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;if(tab!=='on')sf='';render()});
@@ -407,7 +427,8 @@ m.addEventListener('click',e=>{
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
   if(a==='inv'||a==='est'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
-    openInvoice({job:{...j},est:a==='est',today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,done:d=>{if(!Q.length&&!qRun){S=d;render()}else quiet()},
+    openInvoice({job:{...j},est:a==='est',today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,pre:()=>WARM&&WARM.m[id]?JSON.parse(JSON.stringify({co:WARM.co,price:WARM.price,...WARM.m[id]})):null,got:d=>{if(WARM)WARM.m[id]=JSON.parse(JSON.stringify({inv:d.inv,est:d.est,draft:d.draft,addr:d.addr,car:d.car}))},
+      done:d=>{if(!Q.length&&!qRun){setS(d);render()}else quiet()},
       held:on=>{const k=a==='est'?'est':'inv',o=S.jobs.find(x=>x.id===id);if(o){o.dr=(o.dr||[]).filter(x=>x!==k);if(on)o.dr.push(k)}if(!typing())render()},api});return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
@@ -442,7 +463,7 @@ document.getElementById('camShot').onclick=()=>{if(!v.videoWidth)return;if(mode=
   c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.82);
   fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);info.textContent='保存中…';const t=tgt;
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addPhoto',args:[pin,t.row,t.id,d]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;S=r.data;info.textContent=t.id+'　'+n+'枚 保存しました'}).catch(e=>{info.textContent='保存できませんでした: '+e})};
+  .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;if(!Q.length&&!qRun)setS(r.data);info.textContent=t.id+'　'+n+'枚 保存しました'}).catch(e=>{info.textContent='保存できませんでした: '+e})};
 function drawDoc(){dSave.disabled=!pages.length;dSave.textContent='PDFで保存 ('+pages.length+')';dTh.innerHTML=pages.slice(-6).map(p=>'<img src="'+p.d+'" alt="">').join('')}
 function addPage(src,w,h){const k=Math.min(1,2000/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   c.getContext('2d').drawImage(src,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.85),bin=atob(d.split(',')[1]),b=new Uint8Array(bin.length);
@@ -479,7 +500,7 @@ function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0
 })();
 (function(){const b=document.getElementById('inst'),h=document.getElementById('instHelp'),tx=document.getElementById('instTxt'),ua=navigator.userAgent;
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let ev=null;
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller,t0=Date.now();let used=false;['pointerdown','keydown'].forEach(k=>addEventListener(k,()=>used=true,{once:true,capture:true}));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!used&&Date.now()-t0<20000)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}// 新しい画面が届いたら、まだ触っていないときだけ入れ替える
 if(app)return;b.classList.add('show');
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
 addEventListener('appinstalled',()=>{b.classList.remove('show');h.classList.remove('show')});
@@ -494,7 +515,7 @@ if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連�
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'dbxAuth',args:[qs.get('code'),qs.get('state')]})})
   .then(r=>r.json()).then(r=>{history.replaceState(null,'',location.pathname);m.innerHTML='<div class="card" style="--c:var(--g)"><div class="q">'+esc(r.ok?r.data.msg:r.error)+'</div></div>'})
   .catch(()=>{m.innerHTML='<p class="empty">通信できませんでした</p>'})}
-else call('getData',[]);
+else boot();
 setInterval(()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new')quiet()},60000);
 window.addEventListener('beforeunload',e=>{if(Q.length||qRun){e.preventDefault();e.returnValue=''}});
 }

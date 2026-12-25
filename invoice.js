@@ -199,10 +199,18 @@
     ui(); X = ctx; const me = st = {v: null, co: null, est: !!ctx.est, mark: true, dirty: false, view: 'edit'};
     el.classList.add('show'); document.body.style.overflow = 'hidden'; el.scrollTop = 0;
     el.innerHTML = '<div class="in"><div class="ih"><h2>' + W() + '</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
-    try { const d = await X.api('invInfo', [X.job.id, X.job.c]); await seal(d.co); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
+    const show = async d => { await seal(d.co); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
       const dr = d.draft && d.draft[st.est ? 'est' : 'inv'], old = dr || (st.est ? d.est : d.inv); st.src = dr ? 'draft' : old ? 'old' : !st.est && d.est ? 'est' : 'job';
-      st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; st.src === 'job' ? start() : edit(); }
-    catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); close(); } }
+      st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; st.src === 'job' ? start() : edit(); st.was = JSON.stringify(st.v); };
+    const pre = X.pre && X.pre(), key = d => JSON.stringify([d.inv, d.est, d.draft, d.addr, d.car]), k0 = pre && key(pre);
+    try { // 先に読んであればすぐ出し、最新かどうかは後ろで確かめる
+      if (pre) await show(pre);
+      const d = await X.api('invInfo', [X.job.id, X.job.c]), k1 = key(d); if (ctx.got) ctx.got(d); if (st !== me) return;
+      if (!pre) return await show(d);
+      if (k0 === k1) { st.co = d.co; await seal(d.co); if (st === me) st.price = d.price || st.price; return; }
+      if (!st.dirty && JSON.stringify(st.v) === st.was && (st.view === 'start' || st.view === 'edit')) return await show(d);
+      X.toast('ほかの端末で内容が変わっています。閉じて開き直してください', true);
+    } catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); if (!pre) close(); } }
   };
   const R = () => num(st.v.rate) || st.price.rate;
   const rateF = () => st.price.rate ? `<div style="max-width:240px"><label for="iv_rate">レート（1時間・税抜・円）</label><input id="iv_rate" data-k="rate" value="${e_(st.v.rate || st.price.rate)}" ${N}></div>` : '';
