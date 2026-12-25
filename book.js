@@ -12,7 +12,9 @@
   const e_ = s => X.esc(s), day = s => Math.round((Date.UTC(...X.today.split('-').map((n, i) => +n - (i === 1 ? 1 : 0))) - Date.UTC(...s.split('-').map((n, i) => +n - (i === 1 ? 1 : 0)))) / 864e5), md = s => s ? s.slice(0, 4) + '/' + (+s.slice(5, 7)) + '/' + (+s.slice(8, 10)) : '';
   const sk = c => { if (!c.sk) return '<small>車検満了日 未入力</small>'; const d = -day(c.sk); return `<small class="${c.st === '知らせない' ? '' : d < 0 ? 'bad' : d <= 60 ? 'soon' : ''}">車検満了 ${md(c.sk)}${d < 0 ? '（' + -d + '日過ぎ）' : d <= 60 ? '（あと' + d + '日）' : ''}${c.st ? '　' + e_(c.st) : ''}</small>`; };
   const same = (c, j) => plate(c.no) !== null && plate(c.no) === plate(j.n) && ((nk(c.c) && nk(c.c) === nk(j.c)) || (nk(c.m) && nk(c.m) === nk(j.m)));
-  const hist = c => D.jobs.filter(j => same(c, j)).sort((a, b) => (b.i || b.u).localeCompare(a.i || a.u));
+  // 車名が空の受付は、その番号の車が台帳に1台だけなら、その車のものとする（依頼者の名前だけ違うとき）
+  const mine = (c, j) => same(c, j) || (plate(c.no) !== null && plate(c.no) === plate(j.n) && !nk(j.m) && D.cars.filter(x => plate(x.no) === plate(j.n)).length === 1);
+  const hist = c => D.jobs.filter(j => mine(c, j)).sort((a, b) => (b.i || b.u).localeCompare(a.i || a.u));
 
   /** 画面を出す。同じ画面が出ているときは作り直さない（入力中の文字を消さないため） */
   window.LHBook = {show(t, ctx) {
@@ -33,19 +35,21 @@
   function list() {
     const q = nk(V.q), hit = o => nk(Object.values(o).join(' ')).includes(q), L = document.getElementById('bkL');
     if (V.k === 'clients') { L.innerHTML = '<div style="height:8px"></div>' + (D.clients.map((c, i) => hit(c) ? `<div class="r"><button class="i" data-bk="cli" data-i="${i}"><b>${e_(c.c)}</b> ${e_(c.k)}<small>車 ${D.cars.filter(a => nk(a.c) === nk(c.c)).length}台${c.tel ? '　' + e_(c.tel) : ''}</small></button></div>` : '').join('') || '<p class="empty">見つかりません</p>'); return; }
-    const row = ({c, i}) => `<div class="r" style="--c:${c.sk && c.st !== '知らせない' && -day(c.sk) <= 60 ? (day(c.sk) > 0 ? '#c0392b' : '#e0864a') : 'var(--l)'}"><button class="i" data-bk="car" data-i="${i}"><b>${e_(c.m || '車名なし')}</b> ${e_(c.no)}<small>${e_(c.c)}</small>${sk(c)}</button></div>`;
+    const row = ({c, i}) => `<div class="r" style="--c:${c.sk && c.st !== '知らせない' && -day(c.sk) <= 60 ? (day(c.sk) > 0 ? '#c0392b' : '#e0864a') : 'var(--l)'}"><button class="i" data-bk="car" data-i="${i}"><b>${e_(c.m || '車名なし')}</b> ${e_(c.no)}<small>${e_(c.c)}${(h => h.length ? '　整備 ' + h.length + '回（最後 ' + md(h[0].i || h[0].u) + '）' : '')(hist(c))}</small>${sk(c)}</button></div>`;
     const a = D.cars.map((c, i) => ({c, i})).filter(o => hit(o.c)).sort((x, y) => (x.c.sk || '9').localeCompare(y.c.sk || '9')), near = a.filter(o => o.c.sk && o.c.st !== '知らせない' && -day(o.c.sk) <= 60), no = a.filter(o => !o.c.sk && o.c.st !== '知らせない'), rest = a.filter(o => !near.includes(o) && !no.includes(o));
     L.innerHTML = (near.length ? `<h3>車検が近い車・過ぎた車（${near.length}）</h3>` + near.map(row).join('') : '') + (no.length ? `<h3>満了日がまだ入っていない車（${no.length}）</h3>` + no.map(row).join('') : '') + (rest.length ? `<h3>${near.length || no.length ? 'そのほか' : '車'}（満了日の早い順）</h3>` + rest.map(row).join('') : '') || '<p class="empty">見つかりません</p>';
   }
   const f = (o, k, l, a = '') => `<div><label for="bk_${k}">${l}</label><input id="bk_${k}" data-f="${k}" value="${e_(o[k])}" autocomplete="off" ${a} style="width:100%"></div>`;
   const top = t => `<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0;font-size:20px">${t}</h2><button class="b sm" data-bk="back" style="flex:none">もどる</button></div>`;
+  const histRow = j => `<div class="hi"><b>${md(j.i || j.u)}</b>　${e_(j.id)}${j.y != null ? `<span style="float:right">¥${yen(j.y)}</span>` : ''}${j.g ? `<div class="w">${e_(j.g)}</div>` : ''}<div>${e_([j.q, j.w].filter((x, i, a) => x && a.indexOf(x) === i).join('　／　') || (j.ws ? '' : '（内容なし）'))}</div>${j.ws ? `<div>${e_(j.ws)}</div>` : ''}<small class="w">${e_([j.t && '担当 ' + j.t, j.km && num(j.km) ? yen(num(j.km)) + 'km' : '', V.car && nk(j.c) !== nk(V.car.c) ? j.c : '', j.o ? '納車 ' + md(j.o) : '納車前'].filter(Boolean).join('　'))}</small></div>`;
   function carForm() {
-    const o = V.car, h = o.row ? hist(o) : [];
-    el.innerHTML = `${top(o.row ? e_(o.m || o.no) : '車を足す')}<div class="row2">${f(o, 'no', '登録番号（車番だけでもOK）')}${f(o, 'm', '車名')}</div><div class="row2">${f(o, 'mk', 'メーカー')}${f(o, 'c', 'お客様', 'list="bkc"')}</div><datalist id="bkc">${D.clients.map(c => `<option value="${e_(c.c)}">`).join('')}</datalist>
+    const o = V.car, h = o.row ? hist(o) : [], v = o.row ? V.ct || 'hist' : 'info';
+    const seg = o.row ? `<div class="seg" style="margin-top:10px">${[['hist', '整備履歴 ' + h.length], ['info', '車の情報']].map(([k, l]) => `<button data-bk="ct" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>` : '';
+    if (v === 'hist') { el.innerHTML = `${top(e_(o.m || o.no))}<div>${e_(o.no)}　${e_(o.c)}</div>${sk(o)}${seg}${h.map(histRow).join('') || '<p class="empty">まだありません</p>'}<div class="btns"><button class="b alt" data-bk="recv">この車で受付</button></div>`; return; }
+    el.innerHTML = `${top(o.row ? e_(o.m || o.no) : '車を足す')}${seg}<div class="row2">${f(o, 'no', '登録番号（車番だけでもOK）')}${f(o, 'm', '車名')}</div><div class="row2">${f(o, 'mk', 'メーカー')}${f(o, 'c', 'お客様', 'list="bkc"')}</div><datalist id="bkc">${D.clients.map(c => `<option value="${e_(c.c)}">`).join('')}</datalist>
     <div class="row2">${f(o, 'sk', '車検満了日', 'type="date"')}<div><label for="bk_st">お知らせ</label><select id="bk_st" data-f="st" style="width:100%">${D.st.map(s => `<option value="${s}"${s === o.st ? ' selected' : ''}>${s || '知らせる'}</option>`).join('')}</select></div></div>
     <div class="row2">${f(o, 'vin', '車台番号')}${f(o, 'fr', '初度登録')}</div><div class="row2">${f(o, 'km', '走行距離', 'inputmode="numeric"')}${f(o, 'x', 'メモ')}</div>
-    <div class="btns"><button class="b go" data-bk="saveCar">保存</button>${o.row ? '<button class="b alt" data-bk="recv">この車で受付</button>' : ''}</div>
-    ${o.row ? `<h3>整備履歴（${h.length}件）</h3>${h.map(j => `<div class="hi"><b>${md(j.i || j.u)}</b>　${e_(j.id)}${j.y != null ? `<span style="float:right">¥${yen(j.y)}</span>` : ''}<div>${e_(j.w || j.q || '（内容なし）')}</div></div>`).join('') || '<p class="w">この車の受付はまだありません。</p>'}` : ''}`;
+    <div class="btns"><button class="b go" data-bk="saveCar">保存</button></div>`;
   }
   function cliForm() {
     const o = V.cli, cs = o.row ? D.cars.map((c, i) => ({c, i})).filter(a => nk(a.c.c) === nk(o.c)) : [], un = o.row ? D.jobs.filter(j => nk(j.c) === nk(o.c) && j.kb && !j.kp) : [];
@@ -107,8 +111,9 @@
   }
   function click(e) {
     const b = e.target.closest('[data-bk]'); if (!b || busy) return; const d = b.dataset, a = d.bk;
+    if (a === 'ct') return go({ct: d.v});
     if (a === 'k') return go({k: d.v, sel: {}, q: ''});
-    if (a === 'car') return go({car: {...(D.cars[+d.i] || {row: 0, no: '', mk: '', m: '', c: '', vin: '', fr: '', sk: '', km: '', st: '', x: ''})}, was: (D.cars[+d.i] || {}).no || '', cli: null, up: V.cli || null});
+    if (a === 'car') return go({car: {...(D.cars[+d.i] || {row: 0, no: '', mk: '', m: '', c: '', vin: '', fr: '', sk: '', km: '', st: '', x: ''})}, was: (D.cars[+d.i] || {}).no || '', cli: null, ct: '', up: V.cli || null});
     if (a === 'cli') return go({cli: {...(D.clients[+d.i] || {row: 0, c: '', k: '様', z: '', a: '', tel: '', x: ''})}, was: (D.clients[+d.i] || {}).c || '', car: null});
     if (a === 'back') { if (V.pages) return go({pages: null}); if (V.up) return go({car: null, cli: V.up, was: V.up.c, up: null}); return go({car: null, cli: null, sum: null, up: null}); }
     if (a === 'saveCar' || a === 'saveCli') { const o = V.car || V.cli; return run(b, () => X.api(a === 'saveCar' ? 'saveCar' : 'saveClient', [o.row, V.was, o]), r => { D = r; X.toast('保存しました'); X.refresh(); go({car: null, cli: null, up: null}); }); }
