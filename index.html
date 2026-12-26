@@ -10,6 +10,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Hir
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px solid transparent;border-image:var(--gl) 1;padding:10px 14px 0}
 .top{display:flex;align-items:center;gap:10px}
 #inst{flex:none;font:inherit;font-size:13px;font-weight:700;color:#111;background:var(--gg);border:0;border-radius:16px;padding:6px 12px;display:none}#inst.show{display:block}
+#desk{display:none;flex:none;font-size:14px;font-weight:700;color:var(--g2);text-decoration:none;border:1px solid var(--g);border-radius:6px;padding:6px 16px}@media(min-width:1000px){#desk{display:block}}
 #instHelp{position:fixed;inset:0;z-index:60;background:#000c;display:none;align-items:center;justify-content:center;padding:20px}#instHelp.show{display:flex}
 #instHelp div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:18px;max-width:360px;line-height:1.7}#instHelp b{color:var(--g2)}#instHelp button{margin-top:12px;width:100%;min-height:46px;font:inherit;font-weight:700;background:var(--gg);border:0;border-radius:10px}
 h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gm);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,200,60,.35))}
@@ -118,7 +119,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 @keyframes shine{0%,60%{left:-60%}100%{left:130%}}
 @media (prefers-reduced-motion:reduce){#fab::after,button.go::after,#inst::after{animation:none;display:none}}
 </style></head><body>
-<header><div class="top"><h1>工程表 <span>LH</span></h1><button type="button" id="inst">アプリにする</button><div class="at" id="at"></div></div>
+<header><div class="top"><h1>工程表 <span>LH</span></h1><button type="button" id="inst">アプリにする</button><a id="desk" href="desk.html">伝票</a><div class="at" id="at"></div></div>
 <div id="me" role="group" aria-label="表示する担当"></div>
 <nav id="nav"></nav></header>
 <button id="fab" hidden>＋ 受付</button>
