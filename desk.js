@@ -445,8 +445,11 @@
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
   setInterval(() => { if (document.visibilityState === 'visible' && live && !busy && Date.now() - lastAt > 90000) load(); }, 5000); addEventListener('focus', () => { if (live && !busy && Date.now() - lastAt > 45000) load(); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい画面が届いたら、まだ触っていないときだけ入れ替える
-    const had = navigator.serviceWorker.controller, t0 = Date.now(); let used = false; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => used = true, {once: true, capture: true}));
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !used && Date.now() - t0 < 20000) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい版が出たら、触っていないとき（1分）に自分で入れ替える。開いたままの画面も新しくなる
+    const sw = navigator.serviceWorker, IDLE = 60000, CHECK = 600000; let had = !!sw.controller, last = 0, fresh = false, at = Date.now(), reg = null;
+    ['pointerdown', 'keydown', 'wheel'].forEach(k => addEventListener(k, () => { last = Date.now(); }, {capture: true, passive: true}));
+    const swap = () => { if (fresh && !busy && !loading && !dirty() && !typing() && !T1.wait() && (!last || Date.now() - last > IDLE)) { fresh = false; location.reload(); } };
+    const check = () => { if (reg && Date.now() - at > CHECK) { at = Date.now(); reg.update().catch(() => {}); } swap(); };
+    sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } had = true; }); sw.register('sw.js').then(r => { reg = r; }).catch(() => {}); setInterval(check, 5000); addEventListener('focus', check);
   }
 })();
