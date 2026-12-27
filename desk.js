@@ -55,7 +55,7 @@
   let loading = false, lastAt = 0;
   async function load() {
     if (loading) return; loading = true; state(); const w = wr;
-    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); V.seal(D.co); keep(); bar(); if (!E && !typing()) render(); else if (E && !E.ready) render(); }
+    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); T3.again(); V.seal(D.co); keep(); bar(); if (!E && !typing()) render(); else if (E && !E.ready) render(); }
     catch (e) { if (/未申請|未承認|合言葉/.test(e.message)) return login(e.message); if (D) toast(e.message + (live ? '' : '。前回の内容を出しています'), true); else { M.innerHTML = `<div class="ld"><span>${esc(e.message)}　<button class="bt" id="re">もう一度</button></span></div>`; $('re').onclick = load; } }
     finally { loading = false; state(); }
   }
@@ -63,9 +63,9 @@
   function keep() { store(KEEP, {v: 1, t: Date.now(), d: {at: D.at, today: D.today, staff: D.staff, kinds: D.kinds, steps: D.steps, paykind: D.paykind, carst: D.carst, url: D.url, jobs: D.jobs.map(j => ({...j, x: ''})), cars: D.cars.map(c => ({row: c.row, no: c.no, m: c.m, c: c.c, sk: c.sk, st: c.st})), clients: [], pay: [], docs: {}, old: [], price: {rate: 0, items: [], sets: []}, tax: null, co: {}}}); }
   function apply(r) {
     if (!r) return; if (r.cars) D.cars = r.cars; if (r.clients) D.clients = r.clients; if (r.pay) D.pay = r.pay; if (r.price) { D.price = r.price; T2.again(); }
-    if (r.jobs) { const m = {}; D.jobs.forEach(j => m[j.id] = j); r.jobs.forEach(j => m[j.id] = j); D.jobs = Object.values(m); } if (r.gone) D.jobs = D.jobs.filter(j => !r.gone.includes(j.id)); index(); keep(); bar();
+    if (r.jobs) { const m = {}; D.jobs.forEach(j => m[j.id] = j); r.jobs.forEach(j => m[j.id] = j); D.jobs = Object.values(m); } if (r.gone) D.jobs = D.jobs.filter(j => !r.gone.includes(j.id)); index(); T3.again(); keep(); bar();
   }
-  const typing = () => { const a = document.activeElement; return !!(a && a.matches('input:not([type=checkbox]),textarea,select') && !/^(q|gxq|gxe)$/.test(a.id)) || !!document.querySelector('.ov,.dirty'); };
+  const typing = () => { const a = document.activeElement; return !!(a && a.matches('input:not([type=checkbox]),textarea,select') && !/^(q|gxq|gxe|lq)$/.test(a.id)) || !!document.querySelector('.ov,.dirty'); };
 
   // ===== データの見出し =====
   let cars = [], byJob = {}, carOf = {}, byCli = {}, old = [], oldId = {};
@@ -95,7 +95,7 @@
   const kb = g => (g || []).map(x => `<span class="kb k${D.kinds.indexOf(x)}">${esc(x)}</span>`).join(' '), sb = j => `<span class="sb">${esc(stage(j))}</span>`;
   const skT = c => { if (!c.sk) return ''; const n = days(D.today, c.sk); return `<span class="sk ${n < 0 ? 'x' : n <= 60 ? 'w' : ''}">車検 ${esc(sl(c.sk))}${n < 0 ? '（切れ）' : n <= 60 ? '（あと' + n + '日）' : ''}</span>`; };
   const opt = (a, v) => a.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
-  const NAV = [['', '車・お客様'], ['grid', '管理表'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上'], ['price', '料金表']];
+  const NAV = [['', '車・お客様'], ['list', '台帳'], ['grid', '管理表'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上'], ['price', '料金表']];
   function bar() {
     const h = location.hash.slice(1).split('/')[0], n = D ? D.jobs.filter(j => IS.due(j) && j.y > 0).length : 0;
     $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">シート</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
@@ -112,7 +112,7 @@
     hash = h; sug(null); if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
     if (D) { bar(); render(); }
   }
-  function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); drawCars(); }
+  function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); if (h === 'list') return T3.draw(); drawCars(); }
   addEventListener('hashchange', route);
   function login(t) {
     const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div>';
@@ -390,7 +390,7 @@
     if (!dirty()) return true; const a = await ask('まだ保存していません', [['もどる', null], ['保存しない', 'no', 'red'], ['一時保存', 'yes', 'go']]); if (!a) return false; if (a === 'no') { clearTimeout(bufT); unbuf(E.id); return true; }
     for (const k of ['est', 'inv']) if (E[k] && E[k].rev !== E[k].done) { E.tab = k; if (!await hold()) return false; } return true;
   }
-  addEventListener('beforeunload', e => { if (dirty() || busy || T1.wait() || T2.wait()) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (dirty() || busy || T1.wait() || T2.wait() || T3.wait()) e.preventDefault(); });
 
   // ===== 入金 =====
   const P = {sel: {}, d: '', k: '', x: ''};
@@ -455,13 +455,17 @@
   // ===== 料金表と整備セット（price.js） =====
   const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
 
+  // ===== お客様台帳と車両台帳（ledger.js） =====
+  const openCar = (key, q) => { U.car = key; U.job = ''; U.q = q; U.chip = 'all'; U.tab = 'his'; go(''); if ($('car')) document.querySelector('.cars').classList.add('v'); };
+  const T3 = window.LHLedger({M, $, esc, S, nk, fold, yen, money, rnd, sl, cliSug, who, toast, ask, api, put, apply, load, login, rest, tail, eku: K.EKU, billed: j => !!on(j, '請求'), D: () => D, live: () => live, cars: () => cars, off: v => { off = v; state(); }, car: row => openCar('c' + row, ''), cli: n => { const c = cars.find(x => nk(x.c) === nk(n) || x.jobs.some(j => nk(j.c) === nk(n))); if (c) openCar(c.key, who(n)); else toast('車も案件も、まだありません'); }});
+
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
   setInterval(() => { if (document.visibilityState === 'visible' && live && !busy && Date.now() - lastAt > 90000) load(); }, 5000); addEventListener('focus', () => { if (live && !busy && Date.now() - lastAt > 45000) load(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい版が出たら、触っていないとき（1分）に自分で入れ替える。開いたままの画面も新しくなる
     const sw = navigator.serviceWorker, IDLE = 60000, CHECK = 600000; let had = !!sw.controller, last = 0, fresh = false, at = Date.now(), reg = null;
     ['pointerdown', 'keydown', 'wheel'].forEach(k => addEventListener(k, () => { last = Date.now(); }, {capture: true, passive: true}));
-    const swap = () => { if (fresh && !busy && !loading && !dirty() && !typing() && !T1.wait() && !T2.wait() && (!last || Date.now() - last > IDLE)) { fresh = false; location.reload(); } };
+    const swap = () => { if (fresh && !busy && !loading && !dirty() && !typing() && !T1.wait() && !T2.wait() && !T3.wait() && (!last || Date.now() - last > IDLE)) { fresh = false; location.reload(); } };
     const check = () => { if (reg && Date.now() - at > CHECK) { at = Date.now(); reg.update().catch(() => {}); } swap(); };
     sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } had = true; }); sw.register('sw.js').then(r => { reg = r; }).catch(() => {}); setInterval(check, 5000); addEventListener('focus', check);
   }
