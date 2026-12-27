@@ -445,5 +445,8 @@
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
   setInterval(() => { if (document.visibilityState === 'visible' && live && !busy && Date.now() - lastAt > 90000) load(); }, 5000); addEventListener('focus', () => { if (live && !busy && Date.now() - lastAt > 45000) load(); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい画面が届いたら、まだ触っていないときだけ入れ替える
+    const had = navigator.serviceWorker.controller, t0 = Date.now(); let used = false; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => used = true, {once: true, capture: true}));
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !used && Date.now() - t0 < 20000) location.reload(); }); navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 })();
