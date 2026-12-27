@@ -247,5 +247,5 @@ window.LHGrid = X => {
     });
   }
   addEventListener('mousedown', e => { if (P && !P.el.contains(e.target) && !e.target.closest('#gxs1')) shut(); }, true); addEventListener('resize', () => { if ($('gx')) { shut(); draw(); } });
-  return {draw, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, wait: () => !!(fly || left().length || tmp.some(j => !empty(j)))};
+  return {draw, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, wait: () => !!(ed || fly || left().length || tmp.some(j => !empty(j)))};
 };
