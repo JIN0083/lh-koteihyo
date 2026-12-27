@@ -9,7 +9,7 @@
   const who = s => S(s).replace(/\s*(様|御中|さん|殿)$/, ''), sama = (h, k) => h ? who(h) + ' ' + (k || '様') : '';
   const fold = s => nk(s).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[-‐―ー−・.]/g, '');
   const money = x => blank(x) || !isFinite(Number(S(x).replace(/,/g, ''))) ? S(x) : Number(S(x).replace(/,/g, '')).toLocaleString('ja-JP', {maximumFractionDigits: 3});
-  let D = null, live = false, busy = 0, pin = ''; // D: 管理表から読んだもの。live: 前回の控えではなく、いま読んだもの
+  let D = null, live = false, busy = 0, off = false, pin = ''; // D: 管理表から読んだもの。live: 前回の控えではなく、いま読んだもの
   try { pin = localStorage.getItem('lhdev') || ''; if (!/^dev-/.test(pin)) localStorage.setItem('lhdev', pin = 'dev-' + [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('')); } catch (e) {}
 
   // ===== 知らせ・窓・候補 =====
@@ -55,7 +55,7 @@
   let loading = false, lastAt = 0;
   async function load() {
     if (loading) return; loading = true; state(); const w = wr;
-    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); V.seal(D.co); keep(); bar(); if (!E && !typing()) render(); else if (E && !E.ready) render(); }
+    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); V.seal(D.co); keep(); bar(); if (!E && !typing()) render(); else if (E && !E.ready) render(); }
     catch (e) { if (/未申請|未承認|合言葉/.test(e.message)) return login(e.message); if (D) toast(e.message + (live ? '' : '。前回の内容を出しています'), true); else { M.innerHTML = `<div class="ld"><span>${esc(e.message)}　<button class="bt" id="re">もう一度</button></span></div>`; $('re').onclick = load; } }
     finally { loading = false; state(); }
   }
@@ -63,9 +63,9 @@
   function keep() { store(KEEP, {v: 1, t: Date.now(), d: {at: D.at, today: D.today, staff: D.staff, kinds: D.kinds, steps: D.steps, paykind: D.paykind, carst: D.carst, url: D.url, jobs: D.jobs.map(j => ({...j, x: ''})), cars: D.cars.map(c => ({row: c.row, no: c.no, m: c.m, c: c.c, sk: c.sk, st: c.st})), clients: [], pay: [], docs: {}, old: [], price: {rate: 0, items: [], sets: []}, tax: null, co: {}}}); }
   function apply(r) {
     if (!r) return; if (r.cars) D.cars = r.cars; if (r.clients) D.clients = r.clients; if (r.pay) D.pay = r.pay;
-    if (r.jobs) { const m = {}; D.jobs.forEach(j => m[j.id] = j); r.jobs.forEach(j => m[j.id] = j); D.jobs = Object.values(m); } index(); keep(); bar();
+    if (r.jobs) { const m = {}; D.jobs.forEach(j => m[j.id] = j); r.jobs.forEach(j => m[j.id] = j); D.jobs = Object.values(m); } if (r.gone) D.jobs = D.jobs.filter(j => !r.gone.includes(j.id)); index(); keep(); bar();
   }
-  const typing = () => { const a = document.activeElement; return !!(a && a.matches('input:not([type=checkbox]),textarea,select') && a.id !== 'q') || !!document.querySelector('.ov,.dirty'); };
+  const typing = () => { const a = document.activeElement; return !!(a && a.matches('input:not([type=checkbox]),textarea,select') && !/^(q|gxq|gxe)$/.test(a.id)) || !!document.querySelector('.ov,.dirty'); };
 
   // ===== データの見出し =====
   let cars = [], byJob = {}, carOf = {}, byCli = {}, old = [], oldId = {};
@@ -95,24 +95,24 @@
   const kb = g => (g || []).map(x => `<span class="kb k${D.kinds.indexOf(x)}">${esc(x)}</span>`).join(' '), sb = j => `<span class="sb">${esc(stage(j))}</span>`;
   const skT = c => { if (!c.sk) return ''; const n = days(D.today, c.sk); return `<span class="sk ${n < 0 ? 'x' : n <= 60 ? 'w' : ''}">車検 ${esc(sl(c.sk))}${n < 0 ? '（切れ）' : n <= 60 ? '（あと' + n + '日）' : ''}</span>`; };
   const opt = (a, v) => a.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
-  const NAV = [['', '車・お客様'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上']];
+  const NAV = [['', '車・お客様'], ['grid', '管理表'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上']];
   function bar() {
     const h = location.hash.slice(1).split('/')[0], n = D ? D.jobs.filter(j => IS.due(j) && j.y > 0).length : 0;
-    $('bar').innerHTML = `<div class="logo"><b>LH</b> 伝票</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">管理表</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
+    $('bar').innerHTML = `<div class="logo"><b>LH</b> 伝票</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">シート</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
   }
-  function state() { const e = $('st'); if (!e) return; e.className = 'st' + (busy || loading ? ' on' : ''); e.textContent = busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
+  function state() { const e = $('st'); if (!e) return; e.className = 'st' + (off ? ' ng' : busy || loading ? ' on' : ''); e.textContent = off ? '保存できていません' : busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
   $('bar').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };
 
   // ===== 画面の行き来 =====
-  let E = null, hash = null, skip = false; // E: 書いている伝票
+  let E = null, hash = null, skip = false, from = ''; // E: 書いている伝票
   const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
   async function route() {
     if (skip) { skip = false; return; } const h = decodeURIComponent(location.hash.slice(1)), a = h.split('/');
     if (E && !(a[0] === 'slip' && a[1] === E.id)) { if (!await leave()) { skip = true; location.hash = hash; return; } E = null; }
-    hash = h; sug(null); if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
+    hash = h; sug(null); if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
     if (D) { bar(); render(); }
   }
-  function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); drawCars(); }
+  function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); drawCars(); }
   addEventListener('hashchange', route);
   function login(t) {
     const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><b>LH</b> 伝票</div>';
@@ -352,7 +352,7 @@
     if (b = q('.pv canvas')) { if (E.tab === 'work' || v.cars) return; const o = document.createElement('div'); o.className = 'ov zm'; o.innerHTML = '<div class="pv"></div>'; o.firstChild.append(...pages(150).map(x => x.c)); o.onclick = () => o.remove(); return document.body.append(o); }
     if (b = q('.tg[data-e] button')) { const j = job(), x = b.textContent; if (j) { j.g = D.kinds.filter(k => j.g.includes(k) !== (k === x)); b.classList.toggle('on'); put('deskSet', [j.id, {g: j.g}]); if (E.tab === 'work') sideLater(); } else { E.kind = E.kind === x ? '' : x; b.parentNode.querySelectorAll('button').forEach(k => k.classList.toggle('on', k.textContent === E.kind)); } return; }
     if (!(b = q('[data-s]'))) return; const s = b.dataset.s, L = v.lines;
-    if (s === 'back') return go(''); if (s === 'tab') return tab(b.dataset.t); if (s === 'hold') return hold(); if (s === 'pdf' || s === 'print') return out(s); if (s === 'pay') return go('pay/' + E.id);
+    if (s === 'back') return go(from); if (s === 'tab') return tab(b.dataset.t); if (s === 'hold') return hold(); if (s === 'pdf' || s === 'print') return out(s); if (s === 'pay') return go('pay/' + E.id);
     if (s === 'copy') { if (!await ask('見積書の内容で書き直しますか？', [['もどる', null], ['写し直す', 1, 'go']])) return; const o = E.inv; copyInv(); E.inv.base = o.base; E.inv.src = o.src; E.inv.rev = o.rev + 1; E.inv.done = o.done; E.tax = legal(); drawSlip(); return touch(); }
     if (s === 'insp') { E.tax = legal(); const n = inspFees(); fees(); touch(); return n ? null : toast('もう入っています'); } if (s === 'fx') { v.fees.splice(+b.dataset.r, 1); fees(); return touch(); }
     if (s === 'del') { const r = +b.dataset.r; if (r < L.length) { L.splice(r, 1); E.cu = r; grid(); touch(); } return cell(r, 'n'); }
@@ -390,7 +390,7 @@
     if (!dirty()) return true; const a = await ask('まだ保存していません', [['もどる', null], ['保存しない', 'no', 'red'], ['一時保存', 'yes', 'go']]); if (!a) return false; if (a === 'no') { clearTimeout(bufT); unbuf(E.id); return true; }
     for (const k of ['est', 'inv']) if (E[k] && E[k].rev !== E[k].done) { E.tab = k; if (!await hold()) return false; } return true;
   }
-  addEventListener('beforeunload', e => { if (dirty() || busy) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (dirty() || busy || T1.wait()) e.preventDefault(); });
 
   // ===== 入金 =====
   const P = {sel: {}, d: '', k: '', x: ''};
@@ -438,6 +438,9 @@
     const T = (h, l) => `<div class="card" style="padding:0"><table><thead><tr><th>${h}</th><th class="r">件数</th><th class="r">売上（税込）</th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(x[0])}</td><td class="r">${x[1].n}</td><td class="r">${yen(x[1].y)}</td></tr>`).join('') || '<tr><td colspan="3" class="none">ありません</td></tr>'}</tbody></table></div>`;
     M.innerHTML = `<div class="pg"><div class="mo">${ys.map(v => `<button type="button" class="chip${v === Y.y ? ' on' : ''}" data-y0="${v}">${v}年</button>`).join('')}</div><div class="card" style="padding:0"><table><thead><tr><th>月</th><th class="r">件数</th><th class="r">売上（税込）</th><th class="r">入金済み</th><th class="r">入金待ち</th>${D.kinds.map(k => `<th class="r">${esc(k)}</th>`).join('')}</tr></thead><tbody>${ms.map(m => { const l = y.filter(x => x.d.slice(0, 7) === m), r = l.reduce((t, x) => t + rest(x.j), 0); return `<tr class="jb" data-mo="${m}" style="cursor:pointer${Y.m === m ? ';background:var(--soft)' : ''}"><td><b>${+m.slice(5)}月</b></td><td class="r">${l.length}</td><td class="r"><b>${yen(sum(l))}</b></td><td class="r">${n(sum(l) - r)}</td><td class="r">${n(r)}</td>${D.kinds.map(k => `<td class="r">${n(sum(l, x => x.j.g.includes(k)))}</td>`).join('')}</tr>`; }).join('')}<tr><td><b>合計</b></td><td class="r">${y.length}</td><td class="r"><b>${yen(sum(y))}</b></td><td class="r">${n(sum(y) - y.reduce((t, x) => t + rest(x.j), 0))}</td><td class="r">${n(y.reduce((t, x) => t + rest(x.j), 0))}</td>${D.kinds.map(k => `<td class="r">${n(sum(y, x => x.j.g.includes(k)))}</td>`).join('')}</tr></tbody></table></div><h2 style="margin-top:22px">${Y.m ? +Y.m.slice(5) + '月' : Y.y + '年'}の内訳</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start">${T('お客様', by(j => who(j.c)).slice(0, 30))}${T('担当', by(j => j.t))}${T('区分', by(j => (j.g || []).join('・')))}</div></div>`;
   }
+
+  // ===== 管理表（「2026」の表。grid.js） =====
+  const T1 = window.LHGrid({M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) wr++; state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
 
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
