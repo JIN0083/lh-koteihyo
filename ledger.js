@@ -41,7 +41,7 @@ window.LHLedger = function (X) {
   const cell = (v, o, c) => {
     const [k, l, t] = c, x = val(v, o, k), a = `data-lf="${k}" aria-label="${l}"`; if (t === '=') return `<span class="lc e f-${k}" data-l="${l}"><span>${esc(x)}</span></span>`;
     if (typeof t === 'function') { const L = t(); return `<label class="lc f-${k}" data-l="${l}"><select ${a}>${(L.includes(x) ? L : [x, ...L]).map(q => `<option${q === x ? ' selected' : ''}>${esc(q)}</option>`).join('')}</select></label>`; }
-    return `<label class="lc f-${k}" data-l="${l}"><input ${a} class="${t === 'n' ? 'r' : ''}${t === 'd' && !x ? ' em' : ''}" ${t === 'd' ? 'type="date"' : t === 'n' ? 'inputmode="numeric"' : k === 'tel' ? 'inputmode="tel"' : ''} value="${esc(x)}" title="${/^(a|x|mail|vin)$/.test(k) ? esc(x) : ''}" autocomplete="off" spellcheck="false"></label>`;
+    return `<label class="lc f-${k}" data-l="${l}"><input ${a} class="${t === 'n' ? 'r' : ''}${t === 'd' && !x ? ' em' : ''}" ${t === 'd' ? 'type="date"' : t === 'n' ? 'inputmode="numeric"' : k === 'tel' ? 'inputmode="tel"' : ''} value="${esc(x)}" title="${/^(c|a|x|m|mail|vin)$/.test(k) ? esc(x) : ''}" autocomplete="off" spellcheck="false"></label>`;
   };
   const line = (v, o) => `<div class="lr${o.b ? '' : ' nw'}${o.id === flash ? ' fl' : ''}" data-lr="${o.id}"><button type="button" class="op" data-la="open" tabindex="-1"${o.b ? '' : ' disabled'}>履歴</button>${v.C.map(c => cell(v, o, c)).join('')}<button type="button" class="x" data-la="del" tabindex="-1" aria-label="消す">×</button></div>`;
   function list(v) {
