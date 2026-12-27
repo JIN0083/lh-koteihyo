@@ -95,10 +95,10 @@
   const kb = g => (g || []).map(x => `<span class="kb k${D.kinds.indexOf(x)}">${esc(x)}</span>`).join(' '), sb = j => `<span class="sb">${esc(stage(j))}</span>`;
   const skT = c => { if (!c.sk) return ''; const n = days(D.today, c.sk); return `<span class="sk ${n < 0 ? 'x' : n <= 60 ? 'w' : ''}">車検 ${esc(sl(c.sk))}${n < 0 ? '（切れ）' : n <= 60 ? '（あと' + n + '日）' : ''}</span>`; };
   const opt = (a, v) => a.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
-  const NAV = [['', '車・お客様'], ['list', '台帳'], ['grid', '管理表'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上'], ['price', '料金表']];
+  const NAV = [['grid', '管理表'], ['', '車・お客様'], ['list', '台帳'], ['price', '料金表'], ['pay', '入金'], ['sales', '売上'], ['due', '車検の案内']];
   function bar() {
     const h = location.hash.slice(1).split('/')[0], n = D ? D.jobs.filter(j => IS.due(j) && j.y > 0).length : 0;
-    $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">シート</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
+    $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>`; state();
   }
   function state() { const e = $('st'); if (!e) return; e.className = 'st' + (off ? ' ng' : busy || loading ? ' on' : ''); e.textContent = off ? '保存できていません' : busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
   $('bar').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };

@@ -520,7 +520,8 @@ if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連�
   .then(r=>r.json()).then(r=>{history.replaceState(null,'',location.pathname);m.innerHTML='<div class="card" style="--c:var(--g)"><div class="q">'+esc(r.ok?r.data.msg:r.error)+'</div></div>'})
   .catch(()=>{m.innerHTML='<p class="empty">通信できませんでした</p>'})}
 else boot();
-setInterval(()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new')quiet()},60000);
+let seen=Date.now();const tick=()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new'){seen=Date.now();quiet()}};setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-seen>5000)tick()}); // ほかの画面から戻ったら、すぐ新しい内容にする
 window.addEventListener('beforeunload',e=>{if(Q.length||qRun){e.preventDefault();e.returnValue=''}});
 }
 </script></body></html>
