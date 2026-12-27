@@ -1,7 +1,7 @@
 {
-  "name": "LH 伝票",
-  "short_name": "LH 伝票",
-  "description": "ライヴヘリテージの見積書・作業指示書・請求書",
+  "name": "（株）ライヴヘリテージ管理システム",
+  "short_name": "LH管理システム",
+  "description": "ライヴヘリテージの管理表・見積書・作業指示書・請求書・入金",
   "id": "./desk.html",
   "start_url": "./desk.html",
   "scope": "./",
