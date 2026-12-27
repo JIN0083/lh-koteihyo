@@ -98,7 +98,7 @@
   const NAV = [['', '車・お客様'], ['grid', '管理表'], ['pay', '入金'], ['due', '車検の案内'], ['sales', '売上']];
   function bar() {
     const h = location.hash.slice(1).split('/')[0], n = D ? D.jobs.filter(j => IS.due(j) && j.y > 0).length : 0;
-    $('bar').innerHTML = `<div class="logo"><b>LH</b> 伝票</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">シート</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
+    $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>${D && D.url ? `<a class="lk" href="${esc(D.url)}" target="_blank" rel="noopener">シート</a>` : ''}<a class="lk" href="./">工程表</a>`; state();
   }
   function state() { const e = $('st'); if (!e) return; e.className = 'st' + (off ? ' ng' : busy || loading ? ' on' : ''); e.textContent = off ? '保存できていません' : busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
   $('bar').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };
@@ -115,7 +115,7 @@
   function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); drawCars(); }
   addEventListener('hashchange', route);
   function login(t) {
-    const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><b>LH</b> 伝票</div>';
+    const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div>';
     M.innerHTML = `<form class="lg"><h1>${w ? '承認待ちです' : '利用申請'}</h1>${w ? '<p>管理表の「利用者」で許可すると使えます。</p>' : '<div class="fr"><label for="nm">名前</label><input class="fi" id="nm" autocomplete="name"></div>'}<div class="sv"><button class="bt go">${w ? 'もう一度ひらく' : '利用申請する'}</button></div></form>`;
     M.firstChild.onsubmit = async e => { e.preventDefault(); if (w) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; return load(); } const n = $('nm').value.trim(); if (!n) return toast('名前を入れてください', true); try { await api('requestAccess', [n]); login('未承認'); } catch (x) { toast(x.message, true); } };
   }
