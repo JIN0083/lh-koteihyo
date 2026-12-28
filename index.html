@@ -158,22 +158,40 @@ function call(fn,args,ok,cb){m.classList.add('busy');
 // 押した結果はすぐ画面に出し、管理表への書き込みは後ろで順番に送る（画面を止めない）
 // 最後に読んだ一覧をこの端末に置き、次に開いたときはまずそれを出す（通信を待たない）。承認が外れたら消す
 const KEEP='lhlist';let ver=0,first=false;
-function setS(d){S=d;first=false;$('at').textContent=d.at+' 更新';try{localStorage.setItem(KEEP,JSON.stringify({v:1,t:Date.now(),d}))}catch(e){}if(!WARM)setTimeout(warm,300)}
+function setS(d,ear){if(!ear)unwatch();S=d;first=false;$('at').textContent=d.at+' 更新';try{localStorage.setItem(KEEP,JSON.stringify({v:1,t:Date.now(),d}))}catch(e){}if(!WARM)setTimeout(warm,300);if(!ear)watch(300)}
 function boot(){let o=null;try{o=JSON.parse(localStorage.getItem(KEEP)||'null')}catch(e){}
   if(!o||o.v!==1||!(Date.now()-o.t<3*DAY)||!o.d||!Array.isArray(o.d.jobs))return call('getData',[]);
   S=o.d;first=true;$('at').textContent=S.at+' の内容・更新中…';render();quiet()}
 const Q=[];let qRun=false;
 const typing=()=>tab==='new'||document.activeElement?.matches('input,textarea');// 受付の入力中も、裏の更新で書いた内容を消さない
 function quick(fn,args,ok,apply){const j=S.jobs.find(x=>x.id===args[1]);if(j&&apply){apply(j);j.s=S.steps.reduce((a,s)=>j.k[s]?s:a,'')||'未受付'}
-  if(ok)toast(ok);if(!typing())render();ver++;Q.push([fn,args]);sync();setBusyDot()}
+  if(ok)toast(ok);if(!typing())render();ver++;unwatch();Q.push([fn,args]);sync();setBusyDot()}
 function setBusyDot(){$('at').classList.toggle('sync',Q.length>0||qRun)}
 // たまっている分は、まとめて1回で送る。受付（cb があるもの）だけは1件ずつ
 function sync(){if(qRun||!Q.length)return;qRun=true;let k=1;if(!Q[0][2])while(k<Q.length&&k<50&&!Q[k][2])k++;
   const it=Q.splice(0,k),[fn,args,cb,ng]=k>1?['multi',[it.map(a=>[a[0],a[1]])]]:it[0];
   post(fn,args).then(r=>{qRun=false;if(!r.ok){if(ng)ng();else Q.length=0;toast(r.error||'保存できませんでした',true);setBusyDot();sync();return quiet()}
-    if(!Q.length&&r.data){setS(r.data);if(!cb&&!typing())render()}setBusyDot();if(cb)cb(r.data);sync()})
+    if(!Q.length&&r.data){setS(r.data);if(!cb&&!typing())render()}setBusyDot();if(cb)cb(r.data);sync();if(!Q.length&&!qRun)watch(0)})
   .catch(()=>{qRun=false;Q.unshift(...it);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
-const post=(fn,args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})}).then(r=>r.json());
+const post=(fn,args,signal)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]}),signal}).then(r=>r.json());
+// ほかの画面（パソコン・ほかの携帯・管理表）で書かれたら、すぐ取り込む。サーバーの sync は、どこかで書かれるまで返ってこない（長くて25秒）。返ってきたら取り込んで、また待つ
+const ME=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');let ear=null,earT=0,miss=0,behind=false,down=false;// behind: 新しくなったのに、まだ描き直していない
+function unwatch(){clearTimeout(earT);if(ear){ear.abort();ear=null}}
+function watch(ms){clearTimeout(earT);earT=setTimeout(async()=>{if(ear||document.hidden||first||!S.v||qRun||Q.length)return;
+  const a=ear=new AbortController(),v0=ver,t=Date.now();let next=0;
+  try{const r=await post('sync',['app',S.v,ME],a.signal);if(ear!==a)return;if(!r.ok){if(/未申請|未承認|合言葉/.test(r.error)){ear=null;try{localStorage.removeItem(KEEP)}catch(e){}S.jobs=[];return askPin(r.error)}throw r.error}
+    const d=r.data;miss=0;if(ver===v0&&!qRun&&!Q.length&&!d.end){if(d.d){const k=x=>JSON.stringify([x.jobs,x.sk,x.staff]),same=k(S)===k(d.d);setS(d.d,true);if(!same)show()}else if(d.v)S.v=d.v;
+      if(/[JBP]/.test(d.ch||'')&&(tab==='book'||tab==='money')&&window.LHBook&&LHBook.fresh)LHBook.fresh()}
+    next=Math.max(0,400-(Date.now()-t))}
+  catch(e){if(ear!==a)return;next=Math.min(60000,2000*2**miss++)}
+  ear=null;watch(next)},ms)}
+// 描き直す。書いている途中やボタンを押している途中なら、手が離れてから。見ているカードの位置と、開いている写真はそのまま
+function show(){if(down||typing()||m.querySelector('details[open],.cx:not(:empty)')||document.querySelector('#cam.show')){behind=true;return}
+  const ph={},hd=document.querySelector('header').offsetHeight,cs=()=>[...m.querySelectorAll('.card[data-id]')],top=x=>x.getBoundingClientRect().top;m.querySelectorAll('.card[data-id] .ph:not(:empty)').forEach(x=>ph[x.closest('.card').dataset.id]=x);
+  const c=scrollY>0&&cs().find(x=>x.getBoundingClientRect().bottom>hd+20),id=c&&c.dataset.id,y=c&&top(c);render();
+  cs().forEach(x=>{const o=ph[x.dataset.id];if(o)x.querySelector('.ph').replaceWith(o)});const n=id&&cs().find(x=>x.dataset.id===id);if(n&&Math.abs(top(n)-y)>1)scrollBy(0,top(n)-y)}
+addEventListener('pointerdown',()=>down=true,{capture:true,passive:true});['pointerup','pointercancel'].forEach(k=>addEventListener(k,()=>down=false,true));
+setInterval(()=>{if(behind&&S.jobs)show()},400);
 // 画面を止めずに最新の管理表を読む（1分ごと）。読んでいる間に何か押されたら、その古い内容は使わない
 function quiet(){if(qRun||Q.length)return;const v0=ver;post('getData',[])
   .then(r=>{if(!r.ok){if(/未申請|未承認|合言葉/.test(r.error)){try{localStorage.removeItem(KEEP)}catch(e){}S.jobs=[];askPin(r.error)}return}
@@ -353,7 +371,7 @@ const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPd
 const can=v=>!['book','money'].includes(v)||!!(S.see&&S.see[v]);// 見られる画面（管理表の「利用者」で決める）
 function skBar(){const a=(S.sk||[]).filter(c=>c.st!=='連絡済み');if(!a.length)return '';const o=a.filter(c=>c.d<0).length;// 車検満了日のお知らせ
   return `<button class="b alt" data-sk ${can('book')?'':'disabled'} style="width:100%;margin-bottom:10px;text-align:left;font-size:15px">車検が近い車 ${a.length}台${o?`<span class="late">満了日を過ぎた車 ${o}台</span>`:''}</button>`}
-function render(){draw();if(PEND.length&&['today','on','wait'].includes(tab))m.insertAdjacentHTML('afterbegin',PEND.map(j=>`<div class="card" style="--c:${col(j.t)}"><div class="hd"><span>${who(j.t)}　登録中…</span></div><div class="car">${esc(j.m||j.n)}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div><div class="cli">${esc(j.c)}</div></div>`).join(''))}
+function render(){behind=false;draw();if(PEND.length&&['today','on','wait'].includes(tab))m.insertAdjacentHTML('afterbegin',PEND.map(j=>`<div class="card" style="--c:${col(j.t)}"><div class="hd"><span>${who(j.t)}　登録中…</span></div><div class="car">${esc(j.m||j.n)}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div><div class="cli">${esc(j.c)}</div></div>`).join(''))}
 function draw(){
   if(me&&S.staff.length&&!S.staff.includes(me))me='';
   {const b=$('me'),x=b.scrollLeft;b.innerHTML=['',...S.staff].map(s=>`<button data-me="${esc(s)}" style="--c:${s?col(s):'#f2efe8'}" aria-pressed="${s===me}">${esc(s||'全員')}</button>`).join('');b.scrollLeft=x;b.hidden=['book','money','new'].includes(tab)}
@@ -520,8 +538,8 @@ if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連�
   .then(r=>r.json()).then(r=>{history.replaceState(null,'',location.pathname);m.innerHTML='<div class="card" style="--c:var(--g)"><div class="q">'+esc(r.ok?r.data.msg:r.error)+'</div></div>'})
   .catch(()=>{m.innerHTML='<p class="empty">通信できませんでした</p>'})}
 else boot();
-let seen=Date.now();const tick=()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new'){seen=Date.now();quiet()}};setInterval(tick,60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-seen>5000)tick()}); // ほかの画面から戻ったら、すぐ新しい内容にする
+let seen=Date.now();const tick=()=>{if(!document.hidden&&!document.querySelector('details[open]')&&!document.activeElement?.matches('input,textarea')&&tab!=='new'){seen=Date.now();quiet()}};setInterval(()=>{if(Date.now()-seen>(miss>2?60000:600000)-1000)tick()},60000);// 全部の読み直しは10分ごと。すぐ取り込めないときだけ1分ごと
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return unwatch();miss=0;if(first||!S.v){if(Date.now()-seen>5000)tick()}else watch(0)});addEventListener('online',()=>{miss=0;watch(0)});// ほかの画面から戻ったら、すぐ新しい内容にする
 window.addEventListener('beforeunload',e=>{if(Q.length||qRun){e.preventDefault();e.returnValue=''}});
 }
 </script></body></html>

@@ -25,6 +25,8 @@
     tab = t; V = {q: '', sel: {}, k: t === 'book' ? 'cars' : 'pay'}; el = document.createElement('div'); el.className = 'bk'; ctx.root.replaceChildren(el);
     el.addEventListener('click', click); el.addEventListener('input', input); const me = el, had = D; if (had) draw(); else el.innerHTML = '<p class="empty">読み込み中…</p>'; // 前に読んだ内容をすぐ出して、後ろで新しくする
     X.api('getBook', []).then(d => LI.seal(d.co).then(() => d)).then(d => { if (had && D !== had) return; if (!had) { D = d; if (el === me) draw(); return; } if (busy || V.car || V.cli || V.sum) return; const df = JSON.stringify(d) !== JSON.stringify(D); D = d; if (el === me && df && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea'))) draw(); }).catch(e => { if (el === me && !had) el.innerHTML = `<p class="empty">${e_(e && e.message || e)}</p>`; });
+  }, fresh() { // ほかの画面で変わったとき: 開いている一覧だけ、後ろで新しくする
+    const me = el; if (!X || !D || !me || !me.isConnected) return; X.api('getBook', []).then(d => LI.seal(d.co).then(() => { if (el !== me || busy || V.car || V.cli || V.sum) return; const df = JSON.stringify(d) !== JSON.stringify(D); D = d; if (df && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea'))) draw(); })).catch(() => {});
   }, warm(api) { if (!D) api('getBook', []).then(d => LI.seal(d.co).then(() => { if (!D) D = d; })).catch(() => {}); }};
   const go = p => { V = {...V, ...p}; draw(); scrollTo(0, 0); };
   function draw() { if (V.car) return carForm(); if (V.cli) return cliForm(); if (V.sum) return V.pages ? sumView() : sumForm(); (tab === 'book' ? book : money)(); }
