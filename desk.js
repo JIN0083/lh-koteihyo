@@ -41,7 +41,9 @@
   addEventListener('focusout', () => setTimeout(() => { if (SG.inp && document.activeElement !== SG.inp) sug(null); }, 80)); addEventListener('scroll', () => { if (SG.a.length) sug(null); }, true);
 
   // ===== 管理表とのやりとり =====
-  const post = (fn, args, signal) => fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args: [pin, ...args]}), signal}).then(r => r.json());
+  const post = (fn, args, signal) => fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args: [pin, ...args]}), signal}).then(r => r.json()).then(r => { if (r.mv) toDbx(r.mv); return r; });
+  // 請求か入金が変わった車: Dropbox のフォルダと請求書の控えを移してもらう。画面は待たない（届かなかった分は夜に移る）
+  const toDbx = ids => fetch(API, {method: 'POST', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn: 'moved', args: [pin, ids]})}).catch(() => {});
   let chain = Promise.resolve(), chain2 = Promise.resolve(), wr = 0; // wr: 書いた回数
   async function send(fn, args, signal) { let r; try { r = await post(fn, args || [], signal); } catch (e) { throw new Error('通信できませんでした'); } if (!r.ok) throw new Error(r.error || '保存できませんでした'); return r.data; }
   /** 書くもの: 順番に1つずつ送る。だめなときは Error */
