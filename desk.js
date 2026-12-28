@@ -113,7 +113,7 @@
       c.jobs.push(j); carOf[j.id] = c; byJob[j.id] = j;
     });
     old = (D.old || []).map(x => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(o => o && o.v && o.v.lines); oldId = {}; old.forEach(o => { if (byJob[o.id]) oldId[o.id] = o; });
-    cars = cars.concat(Object.values(X)); cars.forEach(c => { const l = cli(c.c) || {}; c.f = fold([c.no, c.m, c.mk, c.c, c.vin, c.ty, l.tel, l.a, l.k === '様' ? '' : l.k].join(' ')) + ' ' + c.jobs.map(j => j.id + fold(j.m + j.c)).join(' '); c.at = c.jobs.length ? day0(c.jobs[0]) : ''; });
+    cars = cars.concat(Object.values(X)); cars.forEach(c => { const l = cli(c.c) || {}; c.f = fold([c.no, c.m, c.mk, c.c, c.vin, c.ty, l.tel, l.a, l.k === '様' ? '' : l.k].join(' ')) + ' ' + c.jobs.map(j => fold(j.id + j.m + j.c)).join(' '); c.at = c.jobs.length ? day0(c.jobs[0]) : ''; });
     cars.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   }
 
