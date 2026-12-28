@@ -84,7 +84,7 @@ window.LHGrid = X => {
   function rows() {
     const w = S(G.q).normalize('NFKC').trim().split(/\s+/).map(fold).filter(Boolean), hit = j => !w.length || (s => w.every(x => s.includes(x)))(fold([j.id, j.c, j.n, j.m, j.t, (j.g || []).join(' '), j.q, j.w, j.x, X.stage(j), j.y].join(' ')));
     const a = D().jobs.filter(j => yr(j) === G.y && !gone[j.id] && (G.hold[j.id] || (pass(j, w.length && G.f === 'all' ? 'any' : G.f) && (!G.t || (G.t === '−' ? !j.t : j.t === G.t)) && (!G.g || (j.g || []).includes(G.g)) && hit(j))));
-    a.sort((p, q) => (p.u || '9') < (q.u || '9') ? -1 : (p.u || '9') > (q.u || '9') ? 1 : p.row - q.row || X.no5(p.id) - X.no5(q.id));
+    a.sort((p, q) => (p.u || '9') < (q.u || '9') ? -1 : (p.u || '9') > (q.u || '9') ? 1 : (X.no5(p.id) || 1e9) - (X.no5(q.id) || 1e9) || p.row - q.row);
     if (G.sort) { const {k, d} = G.sort; if (!G.ord) { G.ord = {}; a.slice().sort((p, q) => { const x = SORT(p, k), y = SORT(q, k), e = z => z === '' || z === 0 || z === 99; return e(x) !== e(y) ? (e(x) ? 1 : -1) : (x < y ? -1 : x > y ? 1 : 0) * d; }).forEach((j, i) => G.ord[j.id] = i); } a.sort((p, q) => (G.ord[p.id] ?? 1e6) - (G.ord[q.id] ?? 1e6)); }
     if (G.y !== D().today.slice(0, 4)) return a; if (!tmp.length || !empty(tmp[tmp.length - 1])) tmp.push(blankJob()); return a.concat(tmp);
   }
