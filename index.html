@@ -107,7 +107,7 @@ details{margin-top:10px;border-top:1px solid var(--l);padding-top:6px}summary{cu
 #cam .dbar{position:absolute;left:0;right:0;bottom:104px;display:none;gap:8px;justify-content:center;align-items:center;padding:8px}
 #cam.doc .dbar{display:flex}#cam .dbar button{font:inherit;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--l);background:#111;color:var(--ink)}
 #cam .dbar .go{background:var(--gg);border-color:var(--g);color:#111}#cam .dbar .go:disabled{opacity:.4}
-#cam .thumbs{position:absolute;left:8px;bottom:160px;display:none;gap:4px}#cam.doc .thumbs{display:flex}#cam .thumbs img{width:44px;height:58px;object-fit:cover;border:1px solid var(--g)}
+#cam .thumbs{position:absolute;left:8px;right:8px;bottom:160px;display:none;gap:6px;flex-wrap:wrap}#cam.doc .thumbs{display:flex}#cam .thumbs img{width:44px;height:58px;object-fit:cover;border:1px solid var(--g)}
 #cam .kinds{position:absolute;inset:0;background:#000d;display:none;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px}
 #cam .kinds.show{display:flex}#cam .kinds p{color:var(--g2);font-weight:700;font-size:18px;margin:0 0 6px}
 #cam .kinds button{font:inherit;font-size:18px;font-weight:700;width:min(320px,90%);min-height:54px;border-radius:10px;border:2px solid var(--g);background:#111;color:var(--ink)}
@@ -131,6 +131,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <script src="invoice.js"></script>
 <script src="book.js"></script>
 <script src="why.js"></script>
+<script src="scan.js"></script>
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false,gt=null;
@@ -475,14 +476,15 @@ m.addEventListener('change',e=>{if(e.target.dataset.pf){const t=e.target,f=t.dat
   if(t.dataset.f==='ie'||t.dataset.f==='ce'||t.dataset.f==='oe')quick('setField',[+c.dataset.row,c.dataset.id,t.dataset.f,t.value],({ie:'入庫予定',ce:'完成予定',oe:'納車予定'})[t.dataset.f]+(t.value?'を '+md(t.value)+' にしました':'を消しました'),j=>j[t.dataset.f]=t.value);
   if(t.dataset.f==='photo'&&t.files.length)upload(+c.dataset.row,c.dataset.id,[...t.files])});
 (function(){const box=document.getElementById('cam'),v=box.querySelector('video'),info=document.getElementById('camInfo'),fl=box.querySelector('.flash');
-let st=null,tgt=null,face='environment',n=0,mode='photo',pages=[],warn=false;
+let st=null,tgt=null,face='environment',n=0,mode='photo',pages=[],warn=false,busy=false,unlive=null;const SC=window.LHScan;
 const dSave=document.getElementById('docSave'),dTh=document.getElementById('docThumbs'),dK=document.getElementById('docKinds'),dFile=document.getElementById('docFile');
-function stop(){if(st)st.getTracks().forEach(t=>t.stop());st=null;v.srcObject=null}
-async function start(){stop();st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=st;await v.play().catch(()=>{})}
+function stop(){if(unlive)unlive();unlive=null;if(st)st.getTracks().forEach(t=>t.stop());st=null;v.srcObject=null}
+async function start(){stop();const get=(w,h)=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:w},height:{ideal:h}},audio:false});
+  st=mode==='doc'?await get(3840,2160).catch(()=>get(1920,1080)):await get(1920,1080);v.srcObject=st;await v.play().catch(()=>{});if(mode==='doc')unlive=SC.live(v,()=>!busy&&!dK.classList.contains('show'))}// 書類は細かい字が読めるように大きく撮る
 window.openCam=async function(card,md){tgt={row:+card.dataset.row,id:card.dataset.id,card};n=0;mode=md==='doc'?'doc':'photo';pages=[];warn=false;drawDoc();
   box.classList.toggle('doc',mode==='doc');box.classList.add('show');info.textContent=tgt.id+'　カメラを起動中…';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){info.textContent='このアプリではカメラを使えません（getUserMediaなし）。「切替」でスマホのカメラを使います';flip.textContent='カメラ';flipFb=true;return}
-  try{await start();info.textContent=tgt.id+(mode==='doc'?'　書類を1枚ずつ撮って「PDFで保存」':'　撮ると すぐ保存されます');flip.textContent='切替';flipFb=false}catch(e){stop();info.textContent='カメラを起動できません（'+(e&&e.name||e)+'）。右下の「カメラ」でスマホのカメラを使えます';flip.textContent='カメラ';flipFb=true}};
+  try{await start();info.textContent=tgt.id+(mode==='doc'?'':'　撮ると すぐ保存されます');flip.textContent='切替';flipFb=false}catch(e){stop();info.textContent='カメラを起動できません（'+(e&&e.name||e)+'）。右下の「カメラ」でスマホのカメラを使えます';flip.textContent='カメラ';flipFb=true}};
 function fallback(){if(mode==='doc')return dFile.click();const i=tgt.card.querySelector('input[data-cam]');if(i)i.click()}
 function close(){if(pages.length&&!warn){warn=true;info.textContent='まだPDFにしていません。もう一度「閉じる」で撮った書類を捨てます';return}
   box.classList.remove('show');dK.classList.remove('show');stop();pages=[];if(n)call('getData',[],mode==='doc'?'PDFを保存しました':n+'枚 保存しました')}
@@ -494,32 +496,43 @@ document.getElementById('camShot').onclick=()=>{if(!v.videoWidth)return;if(mode=
   fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);info.textContent='保存中…';const t=tgt;
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addPhoto',args:[pin,t.row,t.id,d]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;if(!Q.length&&!qRun)setS(r.data);info.textContent=t.id+'　'+n+'枚 保存しました'}).catch(e=>{info.textContent='保存できませんでした: '+e})};
-function drawDoc(){dSave.disabled=!pages.length;dSave.textContent='PDFで保存 ('+pages.length+')';dTh.innerHTML=pages.slice(-6).map(p=>'<img src="'+p.d+'" alt="">').join('')}
-function addPage(src,w,h){const k=Math.min(1,2000/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  c.getContext('2d').drawImage(src,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.85),bin=atob(d.split(',')[1]),b=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);pages.push({b,w:c.width,h:c.height,d});warn=false;
-  fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);info.textContent=tgt.id+'　'+pages.length+'枚目を撮りました。続けて撮るか「PDFで保存」';drawDoc()}
-document.getElementById('docUndo').onclick=()=>{pages.pop();drawDoc();info.textContent=tgt.id+'　'+pages.length+'枚'};
+function drawDoc(){dSave.disabled=!pages.length;dSave.textContent='PDFで保存 ('+pages.length+')';dTh.innerHTML=pages.map((p,i)=>'<img src="'+p.d+'" data-i="'+i+'" alt="'+(i+1)+'枚目">').join('')}
+const jpg=(c,q)=>new Promise((ok,ng)=>c.toBlob(b=>b?ok(b):ng('写真が大きすぎます'),'image/jpeg',q)),sayDoc=()=>info.textContent=tgt.id+'　'+pages.length+'枚';
+async function mkPage(c,q,turn,src){const o=SC.cut(c,c.width,c.height,q,turn),t=SC.small(o,o.width,o.height,120);return {b:new Uint8Array(await (await jpg(o,.85)).arrayBuffer()),w:o.width,h:o.height,d:t.toDataURL('image/jpeg',.7),q,turn,src:src||await jpg(c,.9),o}}
+async function pic(b){const u=URL.createObjectURL(b);try{return await new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ng;i.src=u})}finally{URL.revokeObjectURL(u)}}
+// 写真から紙だけを切り出して1枚にする。四隅がはっきりしないときは、指で直す画面を出す
+async function addPage(src,w,h){if(busy){if(!SC.peek.off)return;SC.peek.off();await new Promise(r=>setTimeout(r))}busy=true;warn=false;try{
+  const c=SC.small(src,w,h,3000);fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);await new Promise(r=>setTimeout(r,30));
+  const f=SC.find(c,c.width,c.height,true),a=.08,b=1-a;let r={q:f&&f.q,turn:0};
+  if(!f||!f.ok)r=await SC.edit(box,c,c.width,c.height,f&&f.i.mean>=.6?f.q:[[a,a],[b,a],[b,b],[a,b]],0);
+  if(r){const p=await mkPage(c,r.q,r.turn),o=p.o;delete p.o;pages.push(p);drawDoc();sayDoc();if(f&&f.ok&&await SC.peek(info,o,1300)){busy=false;await redo(pages.length-1)}}
+  }catch(e){info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
+async function redo(i){const p=pages[i];if(!p||busy)return;busy=true;try{const im=await pic(p.src),c=SC.small(im,im.naturalWidth,im.naturalHeight,3000),r=await SC.edit(box,c,c.width,c.height,p.q,p.turn);
+  if(r){const x=await mkPage(c,r.q,r.turn,p.src);delete x.o;pages[i]=x}else pages.splice(i,1);warn=false;drawDoc();sayDoc()}catch(e){info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
+box.addEventListener('click',e=>{if(SC.peek.off&&e.target.closest('.dbar,#camClose,#camFlip'))SC.peek.off()},true);
+dTh.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;if(SC.peek.off)SC.peek.off();setTimeout(()=>redo(+t.dataset.i))};
+document.getElementById('docUndo').onclick=()=>{pages.pop();drawDoc();sayDoc()};
 document.getElementById('docAlbum').onclick=()=>dFile.click();
 dFile.onchange=async()=>{const fs=[...dFile.files];dFile.value='';box.classList.add('show','doc');for(const f of fs){info.textContent='読み込み中…';
-  try{const im=await new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ng;i.src=URL.createObjectURL(f)});addPage(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)}catch(e){info.textContent='読み込めない画像がありました'}}};
+  let im;try{im=await pic(f)}catch(e){info.textContent='読み込めない画像がありました';continue}await addPage(im,im.naturalWidth,im.naturalHeight)}};
 dSave.onclick=()=>{if(pages.length)dK.classList.add('show')};
 dK.onclick=e=>{const b=e.target.closest('button[data-dk]');if(!b)return;dK.classList.remove('show');const kind=b.dataset.dk;if(!kind)return;
   info.textContent=kind+'のPDFを作成中…';dSave.disabled=true;const t=tgt;let pdf;
-  try{pdf=mkPdf(pages)}catch(e){info.textContent='PDFを作れませんでした: '+e;dSave.disabled=false;return}
+  try{pdf=mkPdf(pages,-1)}catch(e){info.textContent='PDFを作れませんでした: '+e;dSave.disabled=false;return}
   let s='';for(let i=0;i<pdf.length;i+=32768)s+=String.fromCharCode.apply(null,pdf.subarray(i,i+32768));
   info.textContent=kind+'のPDFを保存中…（'+pages.length+'枚）';
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addDoc',args:[pin,t.row,t.id,kind,btoa(s)]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;pages=[];drawDoc();info.textContent=r.data.where+'に保存しました：'+r.data.name})
   .catch(e=>{dSave.disabled=false;info.textContent='保存できませんでした: '+e})};
 window.mkPdf=mkPdf;
+// mg: まわりの余白。-1 は紙の形に合わせたページ（A4の形ならA4ちょうど）
 function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0;
   const put=x=>{const u=typeof x==='string'?en.encode(x):x;parts.push(u);len+=u.length};
   const obj=(no,body)=>{offs[no]=len;put(no+' 0 obj\n');body();put('\nendobj\n')};
   const N=imgs.length;put('%PDF-1.4\n');
   obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
   obj(2,()=>put('<</Type/Pages/Count '+N+'/Kids['+imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>'));
-  imgs.forEach((im,i)=>{const p=3+i*3,L=im.w>im.h,W=L?842:595,H=L?595:842,k=Math.min((W-2*mg)/im.w,(H-2*mg)/im.h),dw=im.w*k,dh=im.h*k;
+  imgs.forEach((im,i)=>{const p=3+i*3,L=im.w>im.h,z=842/Math.max(im.w,im.h),own=mg<0&&Math.abs(Math.min(im.w,im.h)*z-595)>8,m=Math.max(0,mg),W=L?842:own?Math.round(im.w*z):595,H=!L?842:own?Math.round(im.h*z):595,k=Math.min((W-2*m)/im.w,(H-2*m)/im.h),dw=im.w*k,dh=im.h*k;
     const cs='q '+dw.toFixed(2)+' 0 0 '+dh.toFixed(2)+' '+((W-dw)/2).toFixed(2)+' '+((H-dh)/2).toFixed(2)+' cm /I'+i+' Do Q';
     obj(p,()=>put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</I'+i+' '+(p+2)+' 0 R>>>>/Contents '+(p+1)+' 0 R>>'));
     obj(p+1,()=>put('<</Length '+cs.length+'>>stream\n'+cs+'\nendstream'));
