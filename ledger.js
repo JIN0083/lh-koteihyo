@@ -58,7 +58,7 @@ window.LHLedger = function (X) {
   }
   /** 書いている欄には触らずに合わせる。書いていなければ、全部描き直す */
   function paint(show) {
-    const b = $('lb'); if (!b) return; const v = cur(), z = $('lz'), a = document.activeElement, on = a && b.contains(a) && a.matches('input,select'), L = list(v), n = L.filter(o => o.b).length; z.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', x.dataset.lv === G.v)); z.querySelector('[data-la=add]').textContent = '＋ ' + v.one + 'を足す'; $('ln').innerHTML = `<b>${n}</b>${v.u}`;
+    const b = $('lb'); if (!b) return; const v = cur(), z = $('lz'), a = document.activeElement, on = a && b.contains(a) && a.matches('input,select'), L = list(v), n = L.filter(o => o.b).length; z.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', x.dataset.lv === G.v)); z.querySelector('[data-la=add]').textContent = G.v === 'cli' ? '新規顧客登録' : '＋ ' + v.one + 'を足す'; $('ln').innerHTML = `<b>${n}</b>${v.u}`;
     if (!on) {
       const t = b.scrollTop, m = G.all ? L : L.slice(0, MAX); b.className = 'zb lv-' + G.v; b.innerHTML = `<div class="lr h"><span></span>${v.C.map(c => `<button type="button" data-ls="${c[0]}" class="f-${c[0]} ${c[2] === 'n' || c[2] === '=' ? 'r' : ''}">${c[1]}${G.s && G.s[0] === c[0] ? (G.s[1] > 0 ? '▲' : '▼') : ''}</button>`).join('')}<span></span></div>${m.map(o => line(v, o)).join('') || '<div class="none">見つかりません</div>'}${L.length > m.length ? `<button type="button" class="ad" data-la="more">ほか ${L.length - m.length}${v.u}も出す</button>` : ''}`; b.scrollTop = t;
       if (flash && show) { const f = b.querySelector('.fl'); if (f) f.scrollIntoView({block: 'nearest'}); flash = ''; } return;
