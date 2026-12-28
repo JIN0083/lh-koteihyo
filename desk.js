@@ -41,11 +41,11 @@
   addEventListener('focusout', () => setTimeout(() => { if (SG.inp && document.activeElement !== SG.inp) sug(null); }, 80)); addEventListener('scroll', () => { if (SG.a.length) sug(null); }, true);
 
   // ===== 管理表とのやりとり =====
-  const post = (fn, args) => fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args: [pin, ...args]})}).then(r => r.json());
+  const post = (fn, args, signal) => fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args: [pin, ...args]}), signal}).then(r => r.json());
   let chain = Promise.resolve(), chain2 = Promise.resolve(), wr = 0; // wr: 書いた回数
-  async function send(fn, args) { let r; try { r = await post(fn, args || []); } catch (e) { throw new Error('通信できませんでした'); } if (!r.ok) throw new Error(r.error || '保存できませんでした'); return r.data; }
+  async function send(fn, args, signal) { let r; try { r = await post(fn, args || [], signal); } catch (e) { throw new Error('通信できませんでした'); } if (!r.ok) throw new Error(r.error || '保存できませんでした'); return r.data; }
   /** 書くもの: 順番に1つずつ送る。だめなときは Error */
-  function api(fn, args) { wr++; busy++; state(); const p = chain.then(() => send(fn, args)).finally(() => { busy--; state(); }); chain = p.catch(() => {}); return p; }
+  function api(fn, args) { wr++; busy++; unwatch(); state(); const p = chain.then(() => send(fn, args)).finally(() => { busy--; state(); watch(0); }); chain = p.catch(() => {}); return p; }
   /** 保存や受付のあとの仕事（台帳・料金表・フォルダ）。画面は待たない。返ってくるまでにほかを書いていたら、一覧は読み直す */
   function after(id, v, learn) {
     chain2 = chain2.then(async () => { const w = wr; let r; try { r = await send('deskAfter', [id, v, !!learn]); } catch (e) { return console.warn(e.message); } if (!D) return; if (w === wr && !busy) { apply(r); if (!E && !typing()) render(); } else lastAt = 0; if (r.add && r.add.length) { lastAt = 0; toast('料金表に追加: ' + r.add.join('、')); } });
@@ -55,10 +55,38 @@
   let loading = false, lastAt = 0;
   async function load() {
     if (loading) return; loading = true; state(); const w = wr;
-    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); T3.again(); V.seal(D.co); keep(); bar(); if (!E && !typing()) render(); else if (E && !E.ready) render(); }
+    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); T3.again(); V.seal(D.co); keep(); bar(); if (E) { if (!E.ready) render(); } else if (!typing()) render(); else late = true; }
     catch (e) { if (/未申請|未承認|合言葉/.test(e.message)) return login(e.message); if (D) toast(e.message + (live ? '' : '。前回の内容を出しています'), true); else { M.innerHTML = `<div class="ld"><span>${esc(e.message)}　<button class="bt" id="re">もう一度</button></span></div>`; $('re').onclick = load; } }
-    finally { loading = false; state(); }
+    finally { loading = false; state(); watch(0); }
   }
+
+  // ===== ほかの画面（携帯・ほかのパソコン・シート）で書かれたら、すぐ取り込む =====
+  // sync は、どこかで書かれるまで返ってこない（長くて25秒）。返ってきたら、変わったところだけ入れ替えて、また待つ
+  const ME = rnd(); let ear = null, earT = 0, fail = 0, late = false, down = false, touchAt = 0; // late: 新しくなったのに、まだ描き直していない
+  const unwatch = () => { clearTimeout(earT); if (ear) { ear.abort(); ear = null; } };
+  function watch(ms) { clearTimeout(earT); earT = setTimeout(async () => {
+    if (ear || !live || !D || !D.v || busy || loading || document.hidden) return; const a = ear = new AbortController(), w = wr, t = Date.now(); let next = 0;
+    try { const r = await send('sync', ['desk', D.v, ME], a.signal); if (ear !== a) return; fail = 0; if (w === wr && !busy && !loading && !r.end) take1(r); next = Math.max(0, 400 - (Date.now() - t)); }
+    catch (e) { if (ear !== a) return; if (/未申請|未承認|合言葉/.test(e.message)) { ear = null; return login(e.message); } next = Math.min(60000, 2000 * 2 ** fail++); }
+    ear = null; watch(next);
+  }, ms); }
+  /** 変わったところだけ入れ替える。中身が同じなら、画面はさわらない */
+  function take1(r) {
+    D.v = r.v; if (!r.ch) return; D.at = r.at; D.today = r.today; state(); if (r.jobs) r.jobs.sort((a, b) => no5(b.id) - no5(a.id)); let ch = 0;
+    ['jobs', 'cars', 'clients', 'pay', 'price', 'docs', 'ph'].forEach(k => { if (r[k] && JSON.stringify(r[k]) !== JSON.stringify(D[k])) { D[k] = r[k]; ch = 1; } }); if (/F/.test(r.ch)) Pic.fresh(); if (!ch) return;
+    index(); T1.again(); if (r.price) T2.again(); T3.again(); keep(); bar(); show();
+  }
+  addEventListener('focusin', e => { if (e.target.matches('input,textarea,select')) e.target._v = e.target.value; }); M.addEventListener('change', e => { e.target._v = e.target.value; });
+  ['keydown', 'pointerdown', 'wheel'].forEach(k => addEventListener(k, () => { touchAt = Date.now(); if (k === 'pointerdown') down = true; }, {capture: true, passive: true})); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, () => { down = false; }, true)); addEventListener('blur', e => { if (e.target === window) down = false; });
+  const picking = a => { try { return a.matches(':open'); } catch (e) { return false; } }; // 選ぶ窓を開いているところ
+  /** 描き直す。ボタンを押している途中や、書いている途中なら、手が離れてから。欄を選んだままのときは、選び直しておく */
+  function show() {
+    if (E) return; const a = document.activeElement, idle = a && a.id && M.contains(a) && a._v === a.value && Date.now() - touchAt > 3000 && !document.querySelector('.ov,.dirty') && !picking(a);
+    if (down || (typing() && !idle)) { late = true; return; } late = false; const p = M.querySelector('.pg'), y = p ? p.scrollTop : 0, back = idle && typing() ? a.id : ''; render(); const q = M.querySelector('.pg'); if (q && y) q.scrollTop = y;
+    if (back && $(back)) $(back).focus({preventScroll: true});
+  }
+  setInterval(() => { if (late && D) show(); }, 400);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) unwatch(); else { fail = 0; watch(0); } }); addEventListener('online', () => { fail = 0; watch(0); });
   /** この端末には、すぐ出すための一覧（番号・車名・お客様・進み具合）だけを置く。住所や電話、伝票の中身は置かない */
   function keep() { store(KEEP, {v: 1, t: Date.now(), d: {at: D.at, today: D.today, staff: D.staff, kinds: D.kinds, steps: D.steps, paykind: D.paykind, carst: D.carst, url: D.url, jobs: D.jobs.map(j => ({...j, x: ''})), cars: D.cars.map(c => ({row: c.row, no: c.no, m: c.m, c: c.c, sk: c.sk, st: c.st})), clients: [], pay: [], docs: {}, old: [], price: {rate: 0, items: [], sets: []}, tax: null, co: {}}}); }
   function apply(r) {
@@ -112,7 +140,7 @@
     hash = h; sug(null); if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
     if (D) { bar(); render(); }
   }
-  function render() { if (!D) return; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); if (h === 'list') return T3.draw(); drawCars(); }
+  function render() { if (!D) return; late = false; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); if (h === 'list') return T3.draw(); drawCars(); }
   addEventListener('hashchange', route);
   function login(t) {
     const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div>';
@@ -144,9 +172,9 @@
   const blankCar = () => ({row: 0, no: '', mk: '', m: '', c: '', vin: '', fr: '', sk: '', km: '', st: '', x: '', ty: '', ts: '', rb: '', wt: '', gw: '', eco: '', key: 'new', jobs: []}), theCar = () => U.car === 'new' ? blankCar() : cars.find(c => c.key === U.car);
   const docSt = (id, k) => { const o = D.docs[id] || {}; return k === 'est' ? (o.de ? 'h' : o.est ? 'f' : '') : o.di ? 'h' : o.inv ? 'f' : ''; };
   function drawCar() {
-    const c = theCar(), e = $('car'); if (!e) return; if (!c) { e.innerHTML = ''; return; } const l = cli(c.c) || {}, nw = c.key === 'new', T = nw ? [['car', '車とお客様']] : [['his', '整備履歴'], ['car', '車の情報'], ['cli', 'お客様']]; if (nw) U.tab = 'car';
+    const c = theCar(), e = $('car'); if (!e) return; if (!c) { e.innerHTML = ''; return; } const l = cli(c.c) || {}, nw = c.key === 'new', T = nw ? [['car', '車とお客様']] : [['his', '整備履歴'], ['pic', '写真'], ['car', '車の情報'], ['cli', 'お客様']]; if (nw) U.tab = 'car';
     e.innerHTML = `<div class="hd">${pl(c.no)}<div class="nm"><h1>${esc(nw ? '新しい車' : c.m || '（車名なし）')}</h1><div class="in">${c.c ? `<b>${esc(sama(c.c, l.k))}</b>` : ''}${l.tel ? `<span>${esc(l.tel)}</span>` : ''}${[c.ty, c.fr, c.km ? money(c.km) + ' Km' : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}${skT(c)}</div></div>${nw ? '' : `<div class="ac"><button type="button" class="bt" data-c="add">受付</button><button type="button" class="bt go" data-c="est">見積書をつくる</button></div>`}</div>
-      <div class="tabs">${T.map(t => `<button type="button" data-tab="${t[0]}" class="${U.tab === t[0] ? 'on' : ''}">${t[1]}${t[0] === 'his' ? '（' + (c.jobs.length + oldOf(c).length) + '）' : ''}</button>`).join('')}</div>${U.tab === 'his' ? his(c) : U.tab === 'car' ? carForm(c) : cliForm(c)}`;
+      <div class="tabs">${T.map(t => `<button type="button" data-tab="${t[0]}" class="${U.tab === t[0] ? 'on' : ''}">${t[1]}${t[0] === 'his' ? '（' + (c.jobs.length + oldOf(c).length) + '）' : t[0] === 'pic' && Pic.count(c) ? '（' + Pic.count(c) + '）' : ''}</button>`).join('')}</div>${U.tab === 'his' ? his(c) : U.tab === 'pic' ? Pic.page(c) : U.tab === 'car' ? carForm(c) : cliForm(c)}`; Pic.need();
   }
   function his(c) {
     const a = c.jobs.map(j => { const o = j.id === U.job; return [day0(j), `<tr class="jb${o ? ' on' : ''}" data-job="${esc(j.id)}">${jobTd(j)}</tr>${o ? `<tr class="ex"><td colspan="8">${jobForm(j)}</td></tr>` : ''}`]; }).concat(oldOf(c).map(g => { const k = 'g' + old.indexOf(g), o = k === U.job; return [S(g.v.d), `<tr class="jb${o ? ' on' : ''}" data-job="${k}"><td>${esc(md(g.v.d))}</td><td>GATCH</td><td>${kb(g.g)}</td><td class="q">${esc(g.v.lines.concat(g.v.ti || []).map(x => S(x.n) + S(x.w)).slice(0, 5).join('、'))}</td><td></td><td><span class="sb">${esc(g.no)}</span></td><td class="r">${g.t ? yen(g.t) : ''}</td><td></td></tr>${o ? `<tr class="ex"><td colspan="8">${linesT(g.v, {total: g.t})}</td></tr>` : ''}`]; }));
@@ -165,7 +193,7 @@
     const v = docOf(j.id), r = v && calc(v), f = (n, l, h) => `<label class="${/textarea/.test(h) ? 'tp' : ''}" for="j_${n}">${l}</label>${h}`;
     return `<div class="g"><div class="fr">${f('t', '担当', `<select class="fi" id="j_t" data-j="t"><option></option>${opt(D.staff.concat(j.t && !D.staff.includes(j.t) ? [j.t] : []), j.t)}</select>`)}<span class="lb">区分</span><span class="tg" data-j="g">${D.kinds.map(x => `<button type="button" class="${(j.g || []).includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>
       ${f('q', '内容', `<input class="fi" id="j_q" data-j="q" value="${esc(j.q)}">`)}${f('w', '作業・部品', `<textarea class="fi" id="j_w" data-j="w" rows="3">${esc(j.w)}</textarea>`)}${f('ie', '入庫予定', `<input class="fi" type="date" id="j_ie" data-j="ie" value="${esc(j.ie)}">`)}${f('ce', '完成予定', `<span class="two"><input class="fi" type="date" id="j_ce" data-j="ce" value="${esc(j.ce)}"><input class="fi" type="time" data-j="ct" value="${esc(j.ct)}"></span>`)}${f('oe', '納車予定', `<input class="fi" type="date" id="j_oe" data-j="oe" value="${esc(j.oe)}">`)}${f('x', 'メモ', `<textarea class="fi" id="j_x" data-j="x" rows="2">${esc(j.x)}</textarea>`)}</div>
-      <div><div class="steps">${D.steps.map((s, i) => `<button type="button" class="${j.k[i] === '1' ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<small>${esc(md(j.dt[i]))}</small></button>`).join('')}</div>${v && !v.cars ? linesT(v, r) : ''}</div></div>`;
+      <div><div class="steps">${D.steps.map((s, i) => `<button type="button" class="${j.k[i] === '1' ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<small>${esc(md(j.dt[i]))}</small></button>`).join('')}</div>${v && !v.cars ? linesT(v, r) : ''}</div></div>${Pic.strip(j.id)}`;
   }
   const linesT = (v, r) => `<table class="mini"><thead><tr><th>項目</th><th>方法</th><th class="r">数量</th><th class="r">部品</th><th class="r">工賃</th></tr></thead><tbody>${(v.lines || []).filter(K.used).map(l => `<tr><td>${esc(l.n)}</td><td>${esc(l.w)}</td><td class="r">${num(l.p) ? esc(l.q || '1') : ''}</td><td class="r">${K.part(l) ? yen(K.part(l)) : ''}</td><td class="r">${num(l.l) ? yen(num(l.l)) : ''}</td></tr>`).join('')}${['tx', 'ti', 'nt'].flatMap(k => v[k] || []).filter(f => num(f.v)).map(f => `<tr><td colspan="4">${esc(f.n)}</td><td class="r">${yen(num(f.v))}</td></tr>`).join('')}${num(v.disc) ? `<tr><td colspan="4">値引き</td><td class="r">−${yen(num(v.disc))}</td></tr>` : ''}<tr><td colspan="4"><b>合計（税込）</b></td><td class="r"><b>${yen(r.total)}</b></td></tr></tbody></table>`;
   const F = (o, a) => a.map(([k, l, t, x]) => `<div class="fr"><label class="${t === 'area' ? 'tp' : ''}" for="f_${k}">${l}</label>${t === 'area' ? `<textarea class="fi" id="f_${k}" data-f="${k}" rows="2">${esc(o[k])}</textarea>` : Array.isArray(t) ? `<select class="fi" id="f_${k}" data-f="${k}">${opt(t.includes(o[k]) ? t : t.concat(o[k]), o[k])}</select>` : t === 'km' || t === 'kg' ? `<span class="sfx" data-s="${t === 'km' ? 'Km' : 'kg'}"><input class="fi r n" id="f_${k}" data-f="${k}" inputmode="numeric" value="${esc(money(S(o[k]).replace(/kg|km/i, '')))}"></span>` : `<input class="fi" id="f_${k}" data-f="${k}" ${t === 'date' ? 'type="date"' : ''} ${x || ''} value="${esc(o[k])}" autocomplete="off">`}</div>`).join('');
@@ -450,10 +478,13 @@
   }
 
   // ===== 管理表（「2026」の表。grid.js） =====
-  const T1 = window.LHGrid({M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) wr++; state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
+  const T1 = window.LHGrid({M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
 
   // ===== 料金表と整備セット（price.js） =====
   const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
+
+  // ===== 車のページの写真（pics.js） =====
+  const Pic = window.LHPics({M, esc, md, day0, send, toast, D: () => D, count: () => { const c = theCar(), b = document.querySelector('[data-tab="pic"]'); if (c && b) b.textContent = '写真' + (Pic.count(c) ? '（' + Pic.count(c) + '）' : ''); }});
 
   // ===== お客様台帳と車両台帳（ledger.js） =====
   const openCar = (key, q) => { U.car = key; U.job = ''; U.q = q; U.chip = 'all'; U.tab = 'his'; go(''); if ($('car')) document.querySelector('.cars').classList.add('v'); };
@@ -461,7 +492,7 @@
 
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
-  setInterval(() => { if (document.visibilityState === 'visible' && live && !busy && Date.now() - lastAt > 90000) load(); }, 5000); addEventListener('focus', () => { if (live && !busy && Date.now() - lastAt > 45000) load(); });
+  setInterval(() => { if (!document.hidden && live && !busy && Date.now() - lastAt > (fail > 2 ? 90000 : 600000)) load(); }, 5000); addEventListener('focus', () => { if (!ear) { fail = 0; watch(0); } }); // 全部の読み直しは10分ごと。すぐ取り込めないときだけ90秒ごと
   if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい版が出たら、触っていないとき（1分）に自分で入れ替える。開いたままの画面も新しくなる
     const sw = navigator.serviceWorker, IDLE = 60000, CHECK = 600000; let had = !!sw.controller, last = 0, fresh = false, at = Date.now(), reg = null;
     ['pointerdown', 'keydown', 'wheel'].forEach(k => addEventListener(k, () => { last = Date.now(); }, {capture: true, passive: true}));
