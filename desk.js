@@ -100,7 +100,7 @@
   const no5 = id => { const m = S(id).match(/^(\d+)-(\d+)$/); return m ? m[1] * 1e5 + +m[2] : 0; }, ST = s => D.steps.indexOf(s), did = (j, s) => j.k[ST(s)] === '1', on = (j, s) => j.dt[ST(s)] || '';
   const stage = j => D.steps[j.k.lastIndexOf('1')] || '未受付', cli = n => byCli[nk(n)] || null, samaC = n => sama(n, (cli(n) || {}).k), day0 = j => on(j, '入庫') || j.ie || j.u;
   const IS = {on: j => did(j, '入庫') && !did(j, '納車'), wait: j => !did(j, '入庫') && !did(j, '納車'), bill: j => did(j, '納車') && !did(j, '請求') && !did(j, '入金'), due: j => did(j, '請求') && !did(j, '入金')};
-  const CHIP = [['on', '入庫中'], ['wait', '入庫待ち'], ['bill', '請求まだ'], ['due', '入金待ち'], ['all', '全部']];
+  const CHIP = [['on', '入庫中'], ['wait', '入庫待ち'], ['bill', '未請求'], ['due', '入金待ち'], ['all', '全部']];
   const paid = id => D.pay.reduce((t, p) => t + (p.id === id ? p.y : 0), 0), rest = j => did(j, '入金') ? 0 : Math.max(0, (j.y || 0) - paid(j.id));
   const like = (a, b) => { a = fold(a); b = fold(b); return !a || !b || a.startsWith(b) || b.startsWith(a) || a.slice(0, 3) === b.slice(0, 3); };
   function index() {

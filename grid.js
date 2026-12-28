@@ -79,7 +79,7 @@ window.LHGrid = X => {
   function again() { [fly, pend].forEach(q => q && Object.keys(q).forEach(id => { const j = jobOf(id); if (!j || isT(id)) return; Object.keys(q[id]).forEach(k => put(j, k, q[id][k])); rules(j, Object.keys(q[id])); })); }
 
   // ===== 表 =====
-  const over = j => j.ck && !(j.dt[PAY] && j.dt[PAY] >= D().today), FL = [['all', 'すべて'], ['on', '入庫中'], ['wait', '入庫待ち'], ['bill', '請求まだ'], ['due', '入金待ち'], ['paid', '入金済み']], pass = (j, f) => f === 'all' ? !over(j) : f === 'paid' ? j.ck || j.k[PAY] === '1' : X.IS[f](j), yr = j => '20' + j.id.slice(0, 2);
+  const over = j => j.ck && !(j.dt[PAY] && j.dt[PAY] >= D().today), FL = [['all', 'すべて'], ['on', '入庫中'], ['wait', '入庫待ち'], ['bill', '未請求'], ['due', '入金待ち'], ['paid', '入金済み']], pass = (j, f) => f === 'all' ? !over(j) : f === 'paid' ? j.ck || j.k[PAY] === '1' : X.IS[f](j), yr = j => '20' + j.id.slice(0, 2);
   const SORT = (j, k) => k === 'pr' ? j.k.lastIndexOf('1') * 1e9 + (+(j.dt[j.k.lastIndexOf('1')] || '').replace(/-/g, '') || 0) : k === 'id' ? X.no5(j.id) : k === 't' ? (D().staff.indexOf(j.t) + 1 || 99) : k === 'n' ? +(K.tail(j.n) || 0) : k === 'y' || k === 'wo' ? Number(get(j, k) || 0) : k === 'ck' || k === 'fd' ? +!!j[k] : fold(get(j, k));
   function rows() {
     const w = S(G.q).normalize('NFKC').trim().split(/\s+/).map(fold).filter(Boolean), hit = j => !w.length || (s => w.every(x => s.includes(x)))(fold([j.id, j.c, j.n, j.m, j.t, (j.g || []).join(' '), j.q, j.w, j.x, X.stage(j), j.y].join(' ')));
