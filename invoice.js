@@ -201,14 +201,14 @@
     el.innerHTML = '<div class="in"><div class="ih"><h2>' + W() + '</h2><button class="b sm" data-x="close">閉じる</button></div><p class="empty">読み込み中…</p></div>';
     const show = async d => { await seal(d.co); if (st !== me) return; st.co = d.co; st.price = d.price || {rate: 0, items: [], sets: []}; st.addr = d.addr; st.car = d.car; st.eo = d.est;
       const dr = d.draft && d.draft[st.est ? 'est' : 'inv'], old = dr || (st.est ? d.est : d.inv); st.src = dr ? 'draft' : old ? 'old' : !st.est && d.est ? 'est' : 'job';
-      st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; st.src === 'job' ? start() : edit(); st.was = JSON.stringify(st.v); };
-    const pre = X.pre && X.pre(), key = d => JSON.stringify([d.inv, d.est, d.draft, d.addr, d.car]), k0 = pre && key(pre);
+      st.v = old || (st.src === 'est' ? fromEst(d.est, X.job, X.today) : fresh()); st.v.ti = st.v.ti || []; const n = X.add ? addWhy() : 0; st.src === 'job' && !X.add ? start() : edit(); st.was = JSON.stringify(st.v); if (n) { const e = el.querySelector(`[data-a=lines][data-i="${n.at}"]`); if (e) e.closest('.ln').scrollIntoView({block: 'center'}); } };
+    const end = () => { if (X.add && st === me) { X.toast(st.n ? st.n + '行入れました' : 'もう入っています'); st.dirty = st.dirty || !!st.n; X.add = null; } }, pre = X.pre && X.pre(), key = d => JSON.stringify([d.inv, d.est, d.draft, d.addr, d.car]), k0 = pre && key(pre);
     try { // 先に読んであればすぐ出し、最新かどうかは後ろで確かめる
       if (pre) await show(pre);
       const d = await X.api('invInfo', [X.job.id, X.job.c]), k1 = key(d); if (ctx.got) ctx.got(d); if (st !== me) return;
-      if (!pre) return await show(d);
-      if (k0 === k1) { st.co = d.co; await seal(d.co); if (st === me) st.price = d.price || st.price; return; }
-      if (!st.dirty && JSON.stringify(st.v) === st.was && (st.view === 'start' || st.view === 'edit')) return await show(d);
+      if (!pre) { await show(d); return end(); }
+      if (k0 === k1) { st.co = d.co; await seal(d.co); if (st === me) st.price = d.price || st.price; return end(); }
+      if (!st.dirty && JSON.stringify(st.v) === st.was && (st.view === 'start' || st.view === 'edit')) { await show(d); return end(); }
       X.toast('ほかの端末で内容が変わっています。閉じて開き直してください', true);
     } catch (e) { if (st === me) { X.toast(String(e && e.message || e), true); if (!pre) close(); } }
   };
@@ -235,6 +235,10 @@
     const fee = (k, n) => { if (!v[k].some(f => f.n === n)) { const p = item(n); v[k].push({n, v: p && p.l !== '' ? String(p.l) : '', u: 1}); } };
     ['車検代行料', 'テスター代'].forEach(n => fee('tx', n)); ['印紙代', '重量税', '自賠責'].forEach(n => fee('nt', n));
     st.dirty = true; edit(); el.scrollTop = 0; X.toast(t + 'の車検を入れました');
+  }
+  /** 「原因をさがす」で選んだ作業と部品を入れる。料金表にある作業は、その工数と工賃で */
+  function addWhy() {
+    const v = st.v, mk = it => { const o = {lines: []}; put(o, it, '', R()); return o.lines[0]; }; unAuto(v); v.cat = v.cat || '一般整備'; const r = window.LHWhy.put(v, X.add, st.price.items, mk, st.src === 'job' && !blank(X.job.q) && blank(X.job.w) ? X.job.q : ''); st.n = r.n; return r;
   }
   /** 管理表の金額から作った「一式」は、選んだ明細と二重になるので外す。外したら true */
   function unAuto(v) {
