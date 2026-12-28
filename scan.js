@@ -19,8 +19,21 @@ window.LHScan = (function () {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
   /** 四隅を見つける。返す形: {q: [左上, 右上, 右下, 左下]（0〜1）, s: 確かさ 0〜1, ok: そのまま使ってよいか} か null */
-  function find(src, w, h, fine) {
-    const N = 300, im = planes(small(src, w, h, N), 2), {W, H, P} = im, n = W * H, M = new Float32Array(n), A = new Float32Array(n);
+  function find(src, w, h, fine, way) { // way: 0 か 1 なら片方の見方だけ
+    if (way >= 0) return look(src, w, h, fine, way); const a = look(src, w, h, fine, 0); if (a && a.ok) return a; const b = look(src, w, h, fine, 1); return b && (b.ok || !a || b.i.mean > 0.8 && b.i.lo > 0.5) ? b : a;
+  }
+  /** thin = 0: 紙と机の色の差で見る。1: 白い机の上の白い紙のように色の差がないとき、ふちの細い影の線で見る */
+  function look(src, w, h, fine, thin) {
+    const N = thin ? 640 : 300, im = planes(small(src, w, h, N), thin ? 1 : 2), {W, H, P} = im, n = W * H, M = new Float32Array(n), A = new Float32Array(n); let tau = 0, nt = 0, Y = null;
+    if (thin) { // 細い暗い線の強さと向き（向きが狂わないように、少しぼかしてから見る）
+      Y = new Float32Array(n); for (let i = 0; i < n; i++) Y[i] = (P[0][i] + P[1][i] * 2 + P[2][i]) / 4; const G = Y.slice(), t = new Float32Array(n), s1 = [], s2 = [], mid = a => a.sort((x, y) => x - y)[a.length >> 1];
+      for (let r = 0; r < 3; r++) { for (let i = 1; i < n - 1; i++) t[i] = (G[i - 1] + 2 * G[i] + G[i + 1]) / 4; for (let i = W; i < n - W; i++) G[i] = (t[i - W] + 2 * t[i] + t[i + W]) / 4; }
+      for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) {
+        const i = y * W + x, v = G[i] * 2, xx = G[i - 1] + G[i + 1] - v, yy = G[i - W] + G[i + W] - v, xy = (G[i - W - 1] + G[i + W + 1] - G[i - W + 1] - G[i + W - 1]) / 4, d = (xx - yy) / 2, q = Math.sqrt(d * d + xy * xy), l = (xx + yy) / 2 + q;
+        M[i] = Math.max(0, l); A[i] = Math.atan2(xy, d) / 2; if (!((x * 7 + y * 13) % 37)) { s1.push(M[i]); s2.push(Math.abs(Y[i - 2] + Y[i + 2] - 2 * Y[i])); }
+      }
+      tau = Math.max(0.12, mid(s1) * 3); nt = Math.max(0.3, mid(s2) * 1.2);
+    } else
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { // 境目の強さと向き（いちばん差の大きい色で見る。白い机の上の色つき伝票のため）
       const i = y * W + x; let m = 0, gx = 0, gy = 0;
       for (const a of P) { const dx = (a[i - W + 1] + 2 * a[i + 1] + a[i + W + 1] - a[i - W - 1] - 2 * a[i - 1] - a[i + W - 1]) / 8, dy = (a[i + W - 1] + 2 * a[i + W] + a[i + W + 1] - a[i - W - 1] - 2 * a[i - W] - a[i - W + 1]) / 8, q = dx * dx + dy * dy; if (q > m) { m = q; gx = dx; gy = dy; } }
@@ -29,13 +42,14 @@ window.LHScan = (function () {
     const T = 180, R = Math.ceil(Math.hypot(W, H)), vote = new Float32Array(T * (2 * R + 1)), cs = [], sn = []; for (let t = 0; t < T; t++) { cs.push(Math.cos(t * Math.PI / T)); sn.push(Math.sin(t * Math.PI / T)); }
     const cx = W / 2, cy = H / 2;
     for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-      const i = y * W + x, m = M[i]; if (m < 1.6) continue; const a = A[i], ux = Math.round(Math.cos(a)), uy = Math.round(Math.sin(a)); if (m < M[i + uy * W + ux] || m < M[i - uy * W - ux]) continue; // 山のてっぺんだけ
-      const v = Math.min(m, 9) + 1; let t0 = Math.round(a * T / Math.PI); for (let k = -5; k <= 5; k++) { const t = ((t0 + k) % T + T) % T, r = Math.round((x - cx) * cs[t] + (y - cy) * sn[t]) + R; vote[t * (2 * R + 1) + r] += v; }
+      const i = y * W + x, m = M[i]; if (m < (thin ? tau : 1.6)) continue; const a = A[i], ux = Math.round(Math.cos(a)), uy = Math.round(Math.sin(a)); if (m < M[i + uy * W + ux] || m < M[i - uy * W - ux]) continue; // 山のてっぺんだけ
+      const v = thin ? Math.min(m / tau, 2) * 2 : Math.min(m, 9) + 1; let t0 = Math.round(a * T / Math.PI); for (let k = -5; k <= 5; k++) { const t = ((t0 + k) % T + T) % T, r = Math.round((x - cx) * cs[t] + (y - cy) * sn[t]) + R; vote[t * (2 * R + 1) + r] += v; }
     }
     // 長い線の候補
-    const Q = 2 * R + 1, pk = [], lo = Math.min(W, H) * 0.9; for (let t = 0; t < T; t++) for (let r = 1; r < Q - 1; r++) { const i = t * Q + r, v = vote[i] + (vote[i - 1] + vote[i + 1]) / 2; if (v > lo && vote[i] >= vote[i - 1] && vote[i] >= vote[i + 1]) pk.push([v, t, r - R]); }
+    const Q = 2 * R + 1, pk = [], lo = Math.min(W, H) * (thin ? 0.3 : 0.9); for (let t = 0; t < T; t++) for (let r = 1; r < Q - 1; r++) { const i = t * Q + r, v = vote[i] + (vote[i - 1] + vote[i + 1]) / 2; if (v > lo && vote[i] >= vote[i - 1] && vote[i] >= vote[i + 1]) pk.push([v, t, r - R]); }
     pk.sort((a, b) => b[0] - a[0]); const L = [];
-    for (const p of pk) { if (L.length >= 34) break; if (L.some(l => { let d = Math.abs(l.t - p[1]), r = l.r; if (d > 90) { d = 180 - d; r = -r; } return d <= 5 && Math.abs(r - p[2]) <= 4 + d; })) continue; L.push(line(p[1], p[2])); }
+    for (const p of pk) { if (L.length >= (thin ? 130 : 34)) break; if (L.some(l => { let d = Math.abs(l.t - p[1]), r = l.r; if (d > 90) { d = 180 - d; r = -r; } return thin ? d <= 3 && Math.abs(r - p[2]) <= 3 + d : d <= 5 && Math.abs(r - p[2]) <= 4 + d; })) continue; L.push(line(p[1], p[2])); }
+    if (thin) { for (const l of L) { let run = 0, top = 0, sum = 0; for (let j = 0; j <= 2 * l.z; j++) { const v = l.V[j]; sum += v; run = v > 0.25 ? run + v : Math.max(0, run - 0.6); if (run > top) top = run; } l.w = top + sum * 0.15; } L.sort((a, b) => b.w - a.w); L.length = Math.min(L.length, 48); }
     /** 線にそって「両側で色が違うか」を見る。罫線は両側が同じ紙なので 0 になり、紙のふちだけが残る */
     function line(t, r) {
       const c = cs[t], s = sn[t], z = R, S = new Float32Array(2 * z + 2), Br = new Float32Array(2 * z + 2), V = new Float32Array(2 * z + 2), C = [0, 1, 2].map(() => [new Float32Array(2 * z + 2), new Float32Array(2 * z + 2)]);
@@ -43,10 +57,18 @@ window.LHScan = (function () {
         const x = cx + r * c - k * s, y = cy + r * s + k * c, j = k + z; let v = 0, br = 0; const m1 = [0, 0, 0], m2 = [0, 0, 0];
         if (x >= 1 && y >= 1 && x < W - 1 && y < H - 1) {
           let e = 0; for (let d = -2; d <= 2; d++) { const X = Math.round(x + d * c), Y = Math.round(y + d * s); if (X > 0 && Y > 0 && X < W - 1 && Y < H - 1) { const i = Y * W + X, al = Math.abs(Math.cos(A[i]) * c + Math.sin(A[i]) * s); if (al > 0.85 && M[i] > e) e = M[i]; } }
-          let n1 = 0, n2 = 0; for (const d of [4, 6, 8]) for (const g of [-1, 1]) { const X = Math.round(x + g * d * c), Y = Math.round(y + g * d * s); if (X >= 0 && Y >= 0 && X < W && Y < H) { const i = Y * W + X, o = g < 0 ? m1 : m2; for (let q = 0; q < 3; q++) o[q] += P[q][i]; g < 0 ? n1++ : n2++; } }
-          if (n1 && n2) { let D = 0; for (let q = 0; q < 3; q++) { m1[q] /= n1; m2[q] /= n2; D = Math.max(D, Math.abs(m1[q] - m2[q])); br += (m2[q] - m1[q]) / 3; } v = cl((e - 1.2) / 2.5, 0, 1) * cl((D - 5) / 12, 0, 1); }
+          let n1 = 0, n2 = 0; for (const d of thin ? [7, 10, 13] : [4, 6, 8]) for (const g of [-1, 1]) { const X = Math.round(x + g * d * c), Y = Math.round(y + g * d * s); if (X >= 0 && Y >= 0 && X < W && Y < H) { const i = Y * W + X, o = g < 0 ? m1 : m2; for (let q = 0; q < 3; q++) o[q] += P[q][i]; g < 0 ? n1++ : n2++; } }
+          if (n1 && n2) { let D = 0; for (let q = 0; q < 3; q++) { m1[q] /= n1; m2[q] /= n2; D = Math.max(D, Math.abs(m1[q] - m2[q])); br += (m2[q] - m1[q]) / 3; } v = thin ? cl((e / tau - 0.6) / 1.2, 0, 1) : cl((e - 1.2) / 2.5, 0, 1) * cl((D - 5) / 12, 0, 1); }
         }
         V[j] = v; S[j + 1] = S[j] + v; Br[j + 1] = Br[j] + br * v; for (let q = 0; q < 3; q++) { C[q][0][j] = m1[q]; C[q][1][j] = m2[q]; }
+      }
+      if (thin) { // 細い影の線は、線にそって平均すると、ざらつきと見分けられる
+        const K = 7, B = new Float32Array(2 * z + 2); for (let d = -2; d <= 2; d++) {
+          const q = new Float32Array(2 * z + 2), g = (x, y) => { const X = Math.round(x), Y1 = Math.round(y); return X >= 0 && Y1 >= 0 && X < W && Y1 < H ? Y[Y1 * W + X] : NaN; };
+          for (let k = -z; k <= z; k++) { const x = cx + (r + d) * c - k * s, y = cy + (r + d) * s + k * c, v = g(x + 2 * c, y + 2 * s) + g(x - 2 * c, y - 2 * s) - 2 * g(x, y); q[k + z + 1] = q[k + z] + (v === v ? cl(v, -nt * 6, nt * 6) : 0); }
+          for (let j = 0; j <= 2 * z; j++) { const a = Math.max(0, j - K), b = Math.min(2 * z + 1, j + K + 1); B[j] = Math.max(B[j], (q[b] - q[a]) / (b - a)); }
+        }
+        for (let j = 0; j <= 2 * z; j++) { const a0 = C[0][0][j] + C[1][0][j] + C[2][0][j], a1 = C[0][1][j] + C[1][1][j] + C[2][1][j]; V[j] = cl((B[j] / nt - 1) / 1.2, 0, 1) * (1 - 0.8 * cl((Math.abs(a0 - a1) / (Math.max(a0, a1) + 6) - 0.25) / 0.2, 0, 1)); S[j + 1] = S[j] + V[j]; }
       }
       return {t, r, c, s, S, Br, V, C, z, e: 0};
     }
@@ -71,8 +93,9 @@ window.LHScan = (function () {
       if (lo1 < 0.18) continue; const mean = tot / len; br /= Math.max(1, bw);
       cand.push({sc: (mean * 0.6 + lo1 * 0.4) * Math.pow(ar, 0.22) * (br > 4 ? 1 : 0.86) * (1 - E * 0.06), p, Sd, lo: lo1, mean, ar, E, br});
     }
+    cand.sort((a, b) => b.sc - a.sc); if (thin) return faint();
     // 上位の候補だけ、紙の色でくわしく比べる
-    cand.sort((a, b) => b.sc - a.sc); const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
+    const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
     for (const o of cand.slice(0, 80)) {
       const cen = [0, 1].map(k => (o.p[0][k] + o.p[1][k] + o.p[2][k] + o.p[3][k]) / 4), I = [], Ou = [], ends = [], sd = []; let es = 0, en = 0;
       for (const [l, u, v] of o.Sd) if (!l.e) {
@@ -88,6 +111,43 @@ window.LHScan = (function () {
     }
     if (!best) return null; let q = order(best.p.map(o => [o[0] + cx, o[1] + cy])).map(o => [o[0] / W, o[1] / H]);
     if (fine) q = refine(src, w, h, q); return {q, s: best.lo, ok: best.lo > 0.5 && best.mean > 0.66 && best.fin > 0.5 && best.ext < 1.2 && !best.E, i: best};
+    /** 細い影の線で見るとき: 上位の候補の4辺を線にぴったり合わせてから、くわしく比べる */
+    function faint() {
+      const at = (x, y) => { const a = Math.round(x + cx), b = Math.round(y + cy); return a >= 0 && b >= 0 && a < W && b < H ? Y[b * W + a] : NaN; };
+      const ev = (u, v, t, o) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = -(v[1] - u[1]) / l, ny = (v[0] - u[0]) / l, x = u[0] + (v[0] - u[0]) * t + nx * o, y = u[1] + (v[1] - u[1]) * t + ny * o, e = at(x + 2 * nx, y + 2 * ny) + at(x - 2 * nx, y - 2 * ny) - 2 * at(x, y); return e === e ? cl(e, -nt * 6, nt * 6) / nt : 0; };
+      const P0 = new Float32Array(n), P1 = new Float32Array(n), bw = Math.ceil(W / 8), bh = Math.ceil(H / 8), BL = new Float32Array(bw * bh), bn = new Float32Array(bw * bh); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, b = (y >> 3) * bw + (x >> 3); P0[i] = im.P[0][i] - im.P[1][i]; P1[i] = im.P[2][i] - im.P[1][i]; BL[b] += Y[i]; bn[b]++; } for (let i = 0; i < BL.length; i++) BL[i] /= bn[i];
+      const lim = nt * 6, sum = (u, v, m) => { // u から v までの線のはっきりさ
+        const dx = (v[0] - u[0]) / m, dy = (v[1] - u[1]) / m, l = Math.hypot(dx, dy) || 1, ax = -dy / l * 2, ay = dx / l * 2; let x = u[0] + cx + dx / 2 + 0.5, y = u[1] + cy + dy / 2 + 0.5, s = 0;
+        for (let k = 0; k < m; k++, x += dx, y += dy) { if (x < 3 || y < 3 || x > W - 3 || y > H - 3) continue; const e = Y[(y + ay | 0) * W + (x + ax | 0)] + Y[(y - ay | 0) * W + (x - ax | 0)] - 2 * Y[(y | 0) * W + (x | 0)]; s += e > lim ? 6 : e < -lim ? -6 : e / nt; } return s; };
+      const memo = new Map(), fit = (l, u, v) => { // 両はしを少しずつ動かして、線がいちばんはっきりするところ
+        const key = [u, v].map(o => o.map(x => Math.round(x / 3)).join()).join(':'), m = memo.get(key); if (m) return m; const n = 40, len = Math.hypot(v[0] - u[0], v[1] - u[1]), nx = -(v[1] - u[1]) / len, ny = (v[0] - u[0]) / len; let b = null;
+        const go = (a0, b0, st, R) => { for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const p = a0 + i * st, q = b0 + j * st, U = [u[0] + nx * p, u[1] + ny * p], Z = [v[0] + nx * q, v[1] + ny * q]; const s = sum(U, Z, n) - (Math.abs(p) + Math.abs(q)) * 0.4; if (!b || s > b[0] + 0.01) b = [s, U, Z, p, q]; } };
+        go(0, 0, 2, 3); go(b[3], b[4], 1, 1); memo.set(key, b); return b; };
+      // 直角に出会う2本の線がはっきりしていれば、それぞれの切れ目から残りの2辺を決める（ふちの半分が見えない紙のため）
+      const sg = [], mn = Math.min(W, H) * 0.16; for (const l of L) if (!l.e) { let a = -1, last = -99; for (let j = 0; j <= 2 * l.z + 1; j++) { const on = j <= 2 * l.z && l.V[j] > 0.3; if (on) { if (a < 0) a = j; last = j; } else if (a >= 0 && j - last > 14) { if (last - a > mn) sg.push([l, ...[a, last].map(j => [l.r * l.c - (j - l.z) * l.s, l.r * l.s + (j - l.z) * l.c])]); a = -1; } } }
+      const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), more = []; for (let i = 0; i < sg.length; i++) for (let j = i + 1; j < sg.length; j++) { let d = Math.abs(sg[i][0].t - sg[j][0].t); if (d > 90) d = 180 - d; if (d < 62) continue; const x = X(sg[i][0], sg[j][0]); if (!x) continue;
+        for (const e of [1, 2]) for (const g of [1, 2]) { const w = Math.max(D2(sg[i][e], x), D2(sg[j][g], x)); if (w > 16) continue; const a = sg[i][3 - e], b = sg[j][3 - g], p = [x, a, [a[0] + b[0] - x[0], a[1] + b[1] - x[1]], b]; if (p.some(o => Math.abs(o[0]) > mx || Math.abs(o[1]) > my)) continue; const ar = Math.abs((a[0] - x[0]) * (b[1] - x[1]) - (a[1] - x[1]) * (b[0] - x[0])) / n; if (ar < 0.04) continue; more.push({p, ar, E: 0, w: D2(a, x) + D2(b, x) - w * 4, Sd: [0, 1, 2, 3].map(k => [{e: 0}, p[k], p[(k + 1) % 4]])}); } }
+      more.sort((a, b) => b.w - a.w);
+      for (const o of more.slice(0, 80).concat(cand.slice(0, 180))) {
+        const ls = o.Sd.map(([l, u, v]) => l.e ? [0, u, v] : fit(l, u, v)), P = ls.map((l, k) => { const a = ls[(k + 3) % 4], d = [a[2][0] - a[1][0], a[2][1] - a[1][1]], e = [l[2][0] - l[1][0], l[2][1] - l[1][1]], z = d[0] * e[1] - d[1] * e[0], t = ((l[1][0] - a[1][0]) * e[1] - (l[1][1] - a[1][1]) * e[0]) / z; return Math.abs(z) < 1e-6 ? o.p[k] : [a[1][0] + d[0] * t, a[1][1] + d[1] * t]; });
+        let lo1 = 1, tot = 0, len = 0, es = 0, ext = 0; const end = [];
+        for (let k = 0; k < 4; k++) {
+          const u = P[k], v = P[(k + 1) % 4], l = Math.hypot(v[0] - u[0], v[1] - u[1]); len += l; if (o.Sd[k][0].e) { tot += l * 0.3; lo1 = Math.min(lo1, 0.3); end.push([1, 1]); continue; }
+          const n = 64, r = []; for (let i = -14; i < n + 14; i++) { let b = -9; r.push([-1, 0, 1].map(d => ev(u, v, (i + 0.5) / n, d))); }
+          const sm = i => { let b = -9; for (let d = 0; d < 3; d++) { let s = 0, c = 0; for (let j = i - 4; j <= i + 4; j++) if (r[j + 14]) { s += r[j + 14][d]; c++; } b = Math.max(b, s / c); } return cl((b - 0.7) / 1.1, 0, 1); }, av = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += sm(i); return s / (b - a); };
+          const c = av(3, n - 3), a = av(3, 13), b = av(n - 13, n - 3); tot += c * l; lo1 = Math.min(lo1, c); end.push([a, b]); for (const e of [0, 1]) { let m = -9; const L2 = Math.max(16, l * 0.16); for (let d = -1; d < 2; d++) { let s = 0; for (let i = 0; i < 16; i++) { const t = (9 + L2 * i / 15) / l; s += ev(u, v, e ? 1 + t : -t, d); } m = Math.max(m, s / 16); } ext += cl((m - 1) / 1.2, 0, 1); }
+        }
+        // 紙と机のわずかな色みの差（4辺とも同じ向きか）、紙の中に大きな黒いものが入っていないか
+        const cen = [0, 1].map(i => (P[0][i] + P[1][i] + P[2][i] + P[3][i]) / 4), dc = [], gr = []; for (let k = 0; k < 4; k++) if (!o.Sd[k][0].e) {
+          const u = P[k], v = P[(k + 1) % 4], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; let nx = -(v[1] - u[1]) / l, ny = (v[0] - u[0]) / l; if ((cen[0] - u[0]) * nx + (cen[1] - u[1]) * ny < 0) { nx = -nx; ny = -ny; } let a = 0, b = 0, c = 0;
+          for (let i = 0; i < 40; i++) for (const d of [5, 8, 11]) { const t = (i + 0.5) / 40, x = u[0] + (v[0] - u[0]) * t + cx, y = u[1] + (v[1] - u[1]) * t + cy, X1 = Math.round(x + nx * d), Y1 = Math.round(y + ny * d), X2 = Math.round(x - nx * d), Y2 = Math.round(y - ny * d); if (X1 < 0 || X2 < 0 || Y1 < 0 || Y2 < 0 || X1 >= W || X2 >= W || Y1 >= H || Y2 >= H) continue; const p = Y1 * W + X1, q = Y2 * W + X2; a += cl(P0[p] - P0[q], -9, 9); b += cl(P1[p] - P1[q], -9, 9); c++; } if (c > 20) dc.push([a / c, b / c]); }
+        for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { const a = (i + 0.5) / 12, b = (j + 0.5) / 12, q = [0, 1].map(k => (P[0][k] * (1 - a) + P[1][k] * a) * (1 - b) + (P[3][k] * (1 - a) + P[2][k] * a) * b), x = (q[0] + cx) / 8 | 0, y = (q[1] + cy) / 8 | 0; if (x >= 0 && y >= 0 && x < bw && y < bh) gr.push(BL[y * bw + x]); }
+        const md = gr.slice().sort((a, b) => a - b)[Math.floor(gr.length * 0.6)] || 1, dk = gr.filter(v => v < md * 0.5).length / Math.max(1, gr.length), mc = [0, 1].map(k => dc.reduce((s, d) => s + d[k], 0) / Math.max(1, dc.length)), ml = Math.hypot(...mc), hue = ml && dc.length > 2 ? cl(Math.min(...dc.map(d => (d[0] * mc[0] + d[1] * mc[1]) / ml)) - 0.4, 0, 1.2) / 1.2 : 0;
+        let ang = 0; for (let k = 0; k < 4; k++) { const u = P[(k + 3) % 4], v = P[k], z = P[(k + 1) % 4], a = Math.atan2(u[1] - v[1], u[0] - v[0]) - Math.atan2(z[1] - v[1], z[0] - v[0]); ang += Math.abs(90 - Math.acos(cl(Math.cos(a), -1, 1)) * 180 / Math.PI); es += Math.max(0, 0.5 - Math.max(end[k][0], end[(k + 3) % 4][1])) * 2 + Math.max(0, 0.4 - Math.min(end[k][0], end[(k + 3) % 4][1])); }
+        const mean = tot / len; Object.assign(o, {P, lo: lo1, mean, es, ext, ang, dk, hue, s2: (1 + 0.35 * hue) * (1 - Math.min(0.7, dk * 3)) * (mean * 0.6 + lo1 * 0.4) * Math.pow(o.ar, 0.45) * (1 - o.E * 0.12) * (1 - Math.min(0.5, 0.12 * ext)) * (1 - Math.min(0.6, 0.2 * es)) * (1 - Math.min(0.6, ang / 110))}); if (!best || o.s2 > best.s2) best = o;
+      }
+      if (!best) return null; return {q: order(best.P.map(o => [o[0] + cx, o[1] + cy])).map(o => [cl(o[0] / W, 0, 1), cl(o[1] / H, 0, 1)]), s: best.lo, ok: best.lo > 0.3 && best.mean > 0.72 && best.es + best.ang / 60 < 0.95 && best.ext < 2 && best.dk < 0.12 && !best.E, i: best};
+    }
   }
   /** 左上から時計回りに並べる */
   function order(p) { const c = [0, 1].map(k => p.reduce((a, o) => a + o[k], 0) / 4), a = p.slice().sort((u, v) => Math.atan2(u[1] - c[1], u[0] - c[0]) - Math.atan2(v[1] - c[1], v[0] - c[0])); let b = 0; a.forEach((o, i) => { if (o[0] + o[1] < a[b][0] + a[b][1]) b = i; }); return a.slice(b).concat(a.slice(0, b)); }
@@ -161,10 +221,10 @@ window.LHScan = (function () {
   const GOLD = '#f0c75e', path = (g, p) => { g.beginPath(); p.forEach((o, i) => i ? g.lineTo(o[0], o[1]) : g.moveTo(o[0], o[1])); g.closePath(); };
   /** カメラに映っている紙を金色の線で囲み続ける。on() が偽のあいだは休む。返す関数で終わり */
   function live(v, on) {
-    const c = document.createElement('canvas'); c.className = 'lhl'; v.after(c); const g = c.getContext('2d'); let end = false, last = null, miss = 0;
+    const c = document.createElement('canvas'); c.className = 'lhl'; v.after(c); const g = c.getContext('2d'); let end = false, last = null, miss = 0, way = 0;
     const tick = () => { if (end) return; let ms = 0; if (on() && v.videoWidth) {
-      const t = performance.now(), W = v.videoWidth, H = v.videoHeight, f = find(v, W, H, false); ms = performance.now() - t;
-      if (f && f.ok) { const near = last && f.q.every((o, i) => Math.hypot(o[0] - last[i][0], o[1] - last[i][1]) < 0.05); last = near ? f.q.map((o, i) => [(o[0] + last[i][0]) / 2, (o[1] + last[i][1]) / 2]) : f.q; miss = 0; } else if (++miss > 2) last = null;
+      const t = performance.now(), W = v.videoWidth, H = v.videoHeight, f = find(v, W, H, false, way); ms = performance.now() - t;
+      if (f && f.ok) { const near = last && f.q.every((o, i) => Math.hypot(o[0] - last[i][0], o[1] - last[i][1]) < 0.05); last = near ? f.q.map((o, i) => [(o[0] + last[i][0]) / 2, (o[1] + last[i][1]) / 2]) : f.q; miss = 0; } else { way = 1 - way; if (++miss > 3) last = null; } // 見つからないあいだは、2つの見方をかわるがわる
       const r = devicePixelRatio || 1, cw = c.clientWidth, ch = c.clientHeight, k = Math.min(cw / W, ch / H); c.width = cw * r; c.height = ch * r;
       if (last) { g.scale(r, r); path(g, last.map(o => [(cw - W * k) / 2 + o[0] * W * k, (ch - H * k) / 2 + o[1] * H * k])); g.fillStyle = 'rgba(240,199,94,.16)'; g.fill(); g.strokeStyle = GOLD; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); }
     } else { last = null; c.width = c.width; } setTimeout(tick, Math.max(200, ms * 1.5)); }; tick();

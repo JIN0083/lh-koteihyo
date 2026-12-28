@@ -134,7 +134,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <script src="scan.js"></script>
 <script>
 {
-let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false,gt=null;
+let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab=(()=>{try{const t=sessionStorage.getItem('lhtab');sessionStorage.removeItem('lhtab');return t||'today'}catch(e){return 'today'}})(),pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false,gt=null;
 try{pin=localStorage.getItem('lhdev')||'';me=localStorage.getItem('lhme')||'';gb=localStorage.getItem('lhgb')==='1'}catch(e){}
 if(!/^dev-/.test(pin)){const a=new Uint8Array(16);crypto.getRandomValues(a);pin='dev-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('lhdev',pin)}catch(e){}}
 const $=id=>document.getElementById(id),m=$('m');
@@ -543,7 +543,11 @@ function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0
 })();
 (function(){const b=document.getElementById('inst'),h=document.getElementById('instHelp'),tx=document.getElementById('instTxt'),ua=navigator.userAgent;
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let ev=null;
-if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller,t0=Date.now();let used=false;['pointerdown','keydown'].forEach(k=>addEventListener(k,()=>used=true,{once:true,capture:true}));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!used&&Date.now()-t0<20000)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}// 新しい画面が届いたら、まだ触っていないときだけ入れ替える
+if('serviceWorker' in navigator){// 新しい版が出たら自分で入れ替える（さわっていないとき、または画面をはなれたとき）。開いたままでも古い版が残らない
+  const sw=navigator.serviceWorker;let had=!!sw.controller,last=0,fresh=false,at=Date.now(),reg=null;['pointerdown','keydown','touchmove'].forEach(k=>addEventListener(k,()=>last=Date.now(),{capture:true,passive:true}));
+  const swap=()=>{if(!fresh||Q.length||qRun||PEND.length||typing()||document.querySelector('#cam.show,#inv.show,#endQ.show,#instHelp.show,.why')||m.querySelector('.cx:not(:empty)')||[...m.querySelectorAll('input:not([type=checkbox]),textarea')].some(e=>e.value!==e.defaultValue)||!(document.hidden||!last||Date.now()-last>15000))return;fresh=false;try{sessionStorage.setItem('lhtab',tab)}catch(e){}location.reload()};
+  const look=()=>{if(reg&&Date.now()-at>60000){at=Date.now();reg.update().catch(()=>{})}swap()};
+  sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}had=true});sw.register('sw.js').then(r=>{reg=r}).catch(()=>{});document.addEventListener('visibilitychange',look);setInterval(()=>{if(!document.hidden&&Date.now()-at>600000)look();else swap()},3000)}
 if(app)return;b.classList.add('show');
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
 addEventListener('appinstalled',()=>{b.classList.remove('show');h.classList.remove('show')});
