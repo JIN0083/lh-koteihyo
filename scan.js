@@ -84,7 +84,7 @@ window.LHScan = (function () {
       const same = (c, t) => { const k = lum(c) / L0; return k > 1 / (1 + t) && k < 1 + t && Math.max(...c.map((x, q) => Math.abs(x - pc[q] * k))) < 13; };
       o.fin = I.filter(x => same(x[1], 0.38)).length / Math.max(1, I.length); o.fm = Math.min(...sd.map(t => t.filter(x => same(x[1], 0.38)).length / Math.max(1, t.length))); o.es = es / Math.max(1, en); o.fo = Ou.filter(c => same(c, 0.1)).length / Math.max(1, Ou.length);
       o.ext = ends.reduce((s, t) => s + (t.length > 4 ? t.filter(x => x[0] > 0.3 && same(x[1], 0.25)).length / t.length : 0), 0);
-      o.s2 = o.sc * (0.45 + 0.55 * o.fin) * (1 - 0.4 * o.fo) * (0.75 + 0.25 * Math.min(1, o.fm * 2)) * (1 - 0.8 * o.es) * (1 - Math.min(0.6, 0.16 * o.ext)); if (!best || o.s2 > best.s2) best = o;
+      o.s2 = o.sc * (0.45 + 0.55 * o.fin) * (1 - 0.4 * o.fo) * (1 - 0.8 * o.es) * (1 - Math.min(0.6, 0.16 * o.ext)); if (!best || o.s2 > best.s2) best = o;
     }
     if (!best) return null; let q = order(best.p.map(o => [o[0] + cx, o[1] + cy])).map(o => [o[0] / W, o[1] / H]);
     if (fine) q = refine(src, w, h, q); return {q, s: best.lo, ok: best.lo > 0.5 && best.mean > 0.66 && best.fin > 0.5 && best.ext < 1.2 && !best.E, i: best};
