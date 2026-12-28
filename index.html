@@ -476,12 +476,12 @@ m.addEventListener('change',e=>{if(e.target.dataset.pf){const t=e.target,f=t.dat
   if(t.dataset.f==='ie'||t.dataset.f==='ce'||t.dataset.f==='oe')quick('setField',[+c.dataset.row,c.dataset.id,t.dataset.f,t.value],({ie:'入庫予定',ce:'完成予定',oe:'納車予定'})[t.dataset.f]+(t.value?'を '+md(t.value)+' にしました':'を消しました'),j=>j[t.dataset.f]=t.value);
   if(t.dataset.f==='photo'&&t.files.length)upload(+c.dataset.row,c.dataset.id,[...t.files])});
 (function(){const box=document.getElementById('cam'),v=box.querySelector('video'),info=document.getElementById('camInfo'),fl=box.querySelector('.flash');
-let st=null,tgt=null,face='environment',n=0,mode='photo',pages=[],warn=false,busy=false,unlive=null;const SC=window.LHScan;
+let st=null,tgt=null,face='environment',n=0,mode='photo',pages=[],warn=false,busy=false,eye=null,sending=0;const SC=window.LHScan,held={};window.camBusy=()=>sending>0||Object.keys(held).length>0;// held: 保存できなかった書類（車ごと）
 const dSave=document.getElementById('docSave'),dTh=document.getElementById('docThumbs'),dK=document.getElementById('docKinds'),dFile=document.getElementById('docFile');
-function stop(){if(unlive)unlive();unlive=null;if(st)st.getTracks().forEach(t=>t.stop());st=null;v.srcObject=null}
+function stop(){if(eye)eye.off();eye=null;if(st)st.getTracks().forEach(t=>t.stop());st=null;v.srcObject=null}
 async function start(){stop();const get=(w,h)=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:w},height:{ideal:h}},audio:false});
-  st=mode==='doc'?await get(3840,2160).catch(()=>get(1920,1080)):await get(1920,1080);v.srcObject=st;await v.play().catch(()=>{});if(mode==='doc')unlive=SC.live(v,()=>!busy&&!dK.classList.contains('show'))}// 書類は細かい字が読めるように大きく撮る
-window.openCam=async function(card,md){tgt={row:+card.dataset.row,id:card.dataset.id,card};n=0;mode=md==='doc'?'doc':'photo';pages=[];warn=false;drawDoc();
+  st=mode==='doc'?await get(3840,2160).catch(()=>get(1920,1080)):await get(1920,1080);v.srcObject=st;await v.play().catch(()=>{});if(mode==='doc')eye=SC.live(v,()=>!busy&&!dK.classList.contains('show'))}// 書類は細かい字が読めるように大きく撮る
+window.openCam=async function(card,md){tgt={row:+card.dataset.row,id:card.dataset.id,card};n=0;mode=md==='doc'?'doc':'photo';pages=mode==='doc'&&held[tgt.id]||[];if(pages.length)delete held[tgt.id];warn=false;drawDoc();
   box.classList.toggle('doc',mode==='doc');box.classList.add('show');info.textContent=tgt.id+'　カメラを起動中…';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){info.textContent='このアプリではカメラを使えません（getUserMediaなし）。「切替」でスマホのカメラを使います';flip.textContent='カメラ';flipFb=true;return}
   try{await start();info.textContent=tgt.id+(mode==='doc'?'':'　撮ると すぐ保存されます');flip.textContent='切替';flipFb=false}catch(e){stop();info.textContent='カメラを起動できません（'+(e&&e.name||e)+'）。右下の「カメラ」でスマホのカメラを使えます';flip.textContent='カメラ';flipFb=true}};
@@ -497,18 +497,20 @@ document.getElementById('camShot').onclick=()=>{if(!v.videoWidth)return;if(mode=
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addPhoto',args:[pin,t.row,t.id,d]})})
   .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;if(!Q.length&&!qRun)setS(r.data);info.textContent=t.id+'　'+n+'枚 保存しました'}).catch(e=>{info.textContent='保存できませんでした: '+e})};
 function drawDoc(){dSave.disabled=!pages.length;dSave.textContent='PDFで保存 ('+pages.length+')';dTh.innerHTML=pages.map((p,i)=>'<img src="'+p.d+'" data-i="'+i+'" alt="'+(i+1)+'枚目">').join('')}
-const jpg=(c,q)=>new Promise((ok,ng)=>c.toBlob(b=>b?ok(b):ng('写真が大きすぎます'),'image/jpeg',q)),sayDoc=()=>info.textContent=tgt.id+'　'+pages.length+'枚';
-async function mkPage(c,q,turn,src){const o=SC.cut(c,c.width,c.height,q,turn),t=SC.small(o,o.width,o.height,120);return {b:new Uint8Array(await (await jpg(o,.85)).arrayBuffer()),w:o.width,h:o.height,d:t.toDataURL('image/jpeg',.7),q,turn,src:src||await jpg(c,.9),o}}
+const sayDoc=()=>info.textContent=tgt.id+'　'+pages.length+'枚';
+// 小さい絵をすぐ見せて、保存用の大きい絵（p.full）と元の写真（p.src）は裏で作る
+async function mkPage(J,q,turn,src){const o=await J.cut(q,turn,1000),p={d:SC.small(o,o.width,o.height,120).toDataURL('image/jpeg',.7),q,turn,o};
+  p.full=J.page(q,turn).then(x=>{Object.assign(p,x)});p.src=src||J.photo();Promise.allSettled([p.full,p.src]).then(J.close);return p}
 async function pic(b){const u=URL.createObjectURL(b);try{return await new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ng;i.src=u})}finally{URL.revokeObjectURL(u)}}
 // 写真から紙だけを切り出して1枚にする。四隅がはっきりしないときは、指で直す画面を出す
-async function addPage(src,w,h){if(busy){if(!SC.peek.off)return;SC.peek.off();await new Promise(r=>setTimeout(r))}busy=true;warn=false;try{
-  const c=SC.small(src,w,h,3000);fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);await new Promise(r=>setTimeout(r,30));
-  const f=SC.find(c,c.width,c.height,true),a=.08,b=1-a;let r={q:f&&f.q,turn:0};
-  if(!f||!f.ok)r=await SC.edit(box,c,c.width,c.height,f&&f.i.mean>=.6?f.q:[[a,a],[b,a],[b,b],[a,b]],0);
-  if(r){const p=await mkPage(c,r.q,r.turn),o=p.o;delete p.o;pages.push(p);drawDoc();sayDoc();if(f&&f.ok&&await SC.peek(info,o,1300)){busy=false;await redo(pages.length-1)}}
-  }catch(e){info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
-async function redo(i){const p=pages[i];if(!p||busy)return;busy=true;try{const im=await pic(p.src),c=SC.small(im,im.naturalWidth,im.naturalHeight,3000),r=await SC.edit(box,c,c.width,c.height,p.q,p.turn);
-  if(r){const x=await mkPage(c,r.q,r.turn,p.src);delete x.o;pages[i]=x}else pages.splice(i,1);warn=false;drawDoc();sayDoc()}catch(e){info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
+async function addPage(src,w,h){if(busy){if(!SC.peek.off)return;SC.peek.off();await new Promise(r=>setTimeout(r))}busy=true;warn=false;let J=null;try{
+  const c=SC.small(src,w,h,3000);fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,150);J=SC.open(c);
+  const f=await J.find(src===v&&eye?eye.last():null),a=.08,b=1-a;let r={q:f&&f.q,turn:0};
+  if(!f||!f.ok)r=await SC.edit(box,c,c.width,c.height,f&&f.mean>=.6?f.q:[[a,a],[b,a],[b,b],[a,b]],0);
+  if(!r)J.close();else{const p=await mkPage(J,r.q,r.turn),o=p.o;delete p.o;pages.push(p);drawDoc();sayDoc();if(f&&f.ok&&await SC.peek(info,o,1000)){busy=false;await redo(pages.length-1,c)}}
+  }catch(e){if(J)J.close();info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
+async function redo(i,c){const p=pages[i];if(!p||busy)return;busy=true;try{if(!c){const im=await pic(await p.src);c=SC.small(im,im.naturalWidth,im.naturalHeight,3000)}const r=await SC.edit(box,c,c.width,c.height,p.q,p.turn);
+  if(r){const x=await mkPage(SC.open(c),r.q,r.turn,p.src);delete x.o;pages[i]=x}else pages.splice(i,1);warn=false;drawDoc();sayDoc()}catch(e){info.textContent='読み取れませんでした: '+(e&&e.message||e)}busy=false}
 box.addEventListener('click',e=>{if(SC.peek.off&&e.target.closest('.dbar,#camClose,#camFlip'))SC.peek.off()},true);
 dTh.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;if(SC.peek.off)SC.peek.off();setTimeout(()=>redo(+t.dataset.i))};
 document.getElementById('docUndo').onclick=()=>{pages.pop();drawDoc();sayDoc()};
@@ -517,13 +519,14 @@ dFile.onchange=async()=>{const fs=[...dFile.files];dFile.value='';box.classList.
   let im;try{im=await pic(f)}catch(e){info.textContent='読み込めない画像がありました';continue}await addPage(im,im.naturalWidth,im.naturalHeight)}};
 dSave.onclick=()=>{if(pages.length)dK.classList.add('show')};
 dK.onclick=e=>{const b=e.target.closest('button[data-dk]');if(!b)return;dK.classList.remove('show');const kind=b.dataset.dk;if(!kind)return;
-  info.textContent=kind+'のPDFを作成中…';dSave.disabled=true;const t=tgt;let pdf;
-  try{pdf=mkPdf(pages,-1)}catch(e){info.textContent='PDFを作れませんでした: '+e;dSave.disabled=false;return}
-  let s='';for(let i=0;i<pdf.length;i+=32768)s+=String.fromCharCode.apply(null,pdf.subarray(i,i+32768));
-  info.textContent=kind+'のPDFを保存中…（'+pages.length+'枚）';
-  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addDoc',args:[pin,t.row,t.id,kind,btoa(s)]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok)throw r.error;n++;pages=[];drawDoc();info.textContent=r.data.where+'に保存しました：'+r.data.name})
-  .catch(e=>{dSave.disabled=false;info.textContent='保存できませんでした: '+e})};
+  const j={t:tgt,kind,pages};pages=[];warn=false;drawDoc();info.textContent=kind+'　'+j.pages.length+'枚 保存中…';sendDoc(j)};
+// 保存は裏で送る。待たずに次を撮ったり、閉じたりできる
+async function sendDoc(j){sending++;const at=()=>box.classList.contains('show')&&mode==='doc'&&tgt.id===j.t.id;try{
+  await Promise.all(j.pages.map(p=>p.full));const pdf=mkPdf(j.pages,-1),s=await new Promise((ok,ng)=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf(',')+1));f.onerror=()=>ng('PDFを作れませんでした');f.readAsDataURL(new Blob([pdf]))});
+  const r=await (await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'addDoc',args:[pin,j.t.row,j.t.id,j.kind,s]})})).json();if(!r.ok)throw r.error;
+  if(at()){n++;info.textContent=r.data.where+'に保存しました：'+r.data.name}else call('getData',[],j.t.id+' '+j.kind+'を保存しました')
+  }catch(e){const x='保存できませんでした: '+(e&&e.message||e);if(at()){pages=j.pages.concat(pages);drawDoc();info.textContent=x}else{held[j.t.id]=j.pages.concat(held[j.t.id]||[]);toast(j.t.id+' '+j.kind+'を'+x,true)}}
+  sending--}
 window.mkPdf=mkPdf;
 // mg: まわりの余白。-1 は紙の形に合わせたページ（A4の形ならA4ちょうど）
 function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0;
@@ -545,7 +548,7 @@ function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let ev=null;
 if('serviceWorker' in navigator){// 新しい版が出たら自分で入れ替える（さわっていないとき、または画面をはなれたとき）。開いたままでも古い版が残らない
   const sw=navigator.serviceWorker;let had=!!sw.controller,last=0,fresh=false,at=Date.now(),reg=null;['pointerdown','keydown','touchmove'].forEach(k=>addEventListener(k,()=>last=Date.now(),{capture:true,passive:true}));
-  const swap=()=>{if(!fresh||Q.length||qRun||PEND.length||typing()||document.querySelector('#cam.show,#inv.show,#endQ.show,#instHelp.show,.why')||m.querySelector('.cx:not(:empty)')||[...m.querySelectorAll('input:not([type=checkbox]),textarea')].some(e=>e.value!==e.defaultValue)||!(document.hidden||!last||Date.now()-last>15000))return;fresh=false;try{sessionStorage.setItem('lhtab',tab)}catch(e){}location.reload()};
+  const swap=()=>{if(!fresh||camBusy()||Q.length||qRun||PEND.length||typing()||document.querySelector('#cam.show,#inv.show,#endQ.show,#instHelp.show,.why')||m.querySelector('.cx:not(:empty)')||[...m.querySelectorAll('input:not([type=checkbox]),textarea')].some(e=>e.value!==e.defaultValue)||!(document.hidden||!last||Date.now()-last>15000))return;fresh=false;try{sessionStorage.setItem('lhtab',tab)}catch(e){}location.reload()};
   const look=()=>{if(reg&&Date.now()-at>60000){at=Date.now();reg.update().catch(()=>{})}swap()};
   sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}had=true});sw.register('sw.js').then(r=>{reg=r}).catch(()=>{});document.addEventListener('visibilitychange',look);setInterval(()=>{if(!document.hidden&&Date.now()-at>600000)look();else swap()},3000)}
 if(app)return;b.classList.add('show');
