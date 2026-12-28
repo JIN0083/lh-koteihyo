@@ -74,20 +74,20 @@ window.LHScan = (function () {
     // 上位の候補だけ、紙の色でくわしく比べる
     cand.sort((a, b) => b.sc - a.sc); const mid = a => a.sort((x, y) => x - y)[a.length >> 1];
     for (const o of cand.slice(0, 80)) {
-      const cen = [0, 1].map(k => (o.p[0][k] + o.p[1][k] + o.p[2][k] + o.p[3][k]) / 4), I = [], Ou = [], ends = [];
+      const cen = [0, 1].map(k => (o.p[0][k] + o.p[1][k] + o.p[2][k] + o.p[3][k]) / 4), I = [], Ou = [], ends = [], sd = []; let es = 0, en = 0;
       for (const [l, u, v] of o.Sd) if (!l.e) {
         const side = cen[0] * l.c + cen[1] * l.s > l.r ? 1 : 0, a = -u[0] * l.s + u[1] * l.c + l.z, b = -v[0] * l.s + v[1] * l.c + l.z, g = Math.sign(b - a), n = Math.abs(b - a), at = j => { j = Math.round(j); return j < 0 || j > 2 * l.z ? null : [l.V[j], [0, 1, 2].map(q => l.C[q][side][j]), [0, 1, 2].map(q => l.C[q][1 - side][j])]; };
-        for (let i = 0; i < 24; i++) { const x = at(a + g * n * (0.04 + 0.92 * i / 23)); if (x && x[1][0] + x[1][1] + x[1][2] > 0) { I.push([x[0], x[1]]); if (x[0] > 0.3) Ou.push(x[2]); } }
+        const me = [], ev = [0, 0]; for (let i = 0; i < 24; i++) { const x = at(a + g * n * (0.04 + 0.92 * i / 23)); if (x && x[1][0] + x[1][1] + x[1][2] > 0) { const it = [x[0], x[1]]; I.push(it); me.push(it); if (i < 5) ev[0] += x[0] / 5; if (i > 18) ev[1] += x[0] / 5; if (x[0] > 0.3) Ou.push(x[2]); } } sd.push(me); for (const e of ev) { en++; if (e < 0.25) es++; }
         for (const [e, d] of [[a, -g], [b, g]]) { const t = []; for (let i = 0; i < 8; i++) { const x = at(e + d * (5 + i * Math.max(2, n * 0.03))); if (x) t.push(x); } ends.push(t); }
       }
       const pc = [0, 1, 2].map(q => mid(I.filter(x => x[0] > 0.3).map(x => x[1][q]).concat(-1).filter(x => x >= 0))); if (pc.some(x => x === undefined)) continue; const lum = c => c[0] + c[1] + c[2] + 3, L0 = lum(pc);
       const same = (c, t) => { const k = lum(c) / L0; return k > 1 / (1 + t) && k < 1 + t && Math.max(...c.map((x, q) => Math.abs(x - pc[q] * k))) < 13; };
-      o.fin = I.filter(x => same(x[1], 0.38)).length / Math.max(1, I.length); o.fo = Ou.filter(c => same(c, 0.1)).length / Math.max(1, Ou.length);
+      o.fin = I.filter(x => same(x[1], 0.38)).length / Math.max(1, I.length); o.fm = Math.min(...sd.map(t => t.filter(x => same(x[1], 0.38)).length / Math.max(1, t.length))); o.es = es / Math.max(1, en); o.fo = Ou.filter(c => same(c, 0.1)).length / Math.max(1, Ou.length);
       o.ext = ends.reduce((s, t) => s + (t.length > 4 ? t.filter(x => x[0] > 0.3 && same(x[1], 0.25)).length / t.length : 0), 0);
-      o.s2 = o.sc * (0.45 + 0.55 * o.fin) * (1 - 0.4 * o.fo) * (1 - Math.min(0.6, 0.16 * o.ext)); if (!best || o.s2 > best.s2) best = o;
+      o.s2 = o.sc * (0.45 + 0.55 * o.fin) * (1 - 0.4 * o.fo) * (0.75 + 0.25 * Math.min(1, o.fm * 2)) * (1 - 0.8 * o.es) * (1 - Math.min(0.6, 0.16 * o.ext)); if (!best || o.s2 > best.s2) best = o;
     }
     if (!best) return null; let q = order(best.p.map(o => [o[0] + cx, o[1] + cy])).map(o => [o[0] / W, o[1] / H]);
-    if (fine) q = refine(src, w, h, q); return {q, s: best.lo, ok: best.lo > 0.5 && best.mean > 0.66 && best.fin > 0.7 && best.ext < 1.2 && !best.E, i: best};
+    if (fine) q = refine(src, w, h, q); return {q, s: best.lo, ok: best.lo > 0.5 && best.mean > 0.66 && best.fin > 0.5 && best.ext < 1.2 && !best.E, i: best};
   }
   /** 左上から時計回りに並べる */
   function order(p) { const c = [0, 1].map(k => p.reduce((a, o) => a + o[k], 0) / 4), a = p.slice().sort((u, v) => Math.atan2(u[1] - c[1], u[0] - c[0]) - Math.atan2(v[1] - c[1], v[0] - c[0])); let b = 0; a.forEach((o, i) => { if (o[0] + o[1] < a[b][0] + a[b][1]) b = i; }); return a.slice(b).concat(a.slice(0, b)); }
