@@ -127,7 +127,7 @@ window.LHScan = (function () {
       const xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, i = (yi * W + xi) * 4, i2 = i + W * 4, w1 = (1 - fx) * (1 - fy), w2 = fx * (1 - fy), w3 = (1 - fx) * fy, w4 = fx * fy, t = (turn === 0 ? y * tw + x : turn === 1 ? x * tw + tw - 1 - y : turn === 2 ? (oh - 1 - y) * tw + tw - 1 - x : (ow - 1 - x) * tw + y) * 4;
       T[t] = S[i] * w1 + S[i + 4] * w2 + S[i2] * w3 + S[i2 + 4] * w4; T[t + 1] = S[i + 1] * w1 + S[i + 5] * w2 + S[i2 + 1] * w3 + S[i2 + 5] * w4; T[t + 2] = S[i + 2] * w1 + S[i + 6] * w2 + S[i2 + 2] * w3 + S[i2 + 6] * w4; T[t + 3] = 255;
     } }
-    clean(O); ox.putImageData(O, 0, 0); return o;
+    if (!q.every(o => Math.min(o[0], 1 - o[0]) < 0.004 && Math.min(o[1], 1 - o[1]) < 0.004)) clean(O); ox.putImageData(O, 0, 0); return o;
   }
   /** 影をうすくして、紙を白くする。色つきの伝票や朱印の色は残す */
   function clean(O) {
@@ -141,11 +141,64 @@ window.LHScan = (function () {
     let g1 = new Float32Array(bg.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let m = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < gw && Y < gh) m = Math.max(m, bg[Y * gw + X]); } const v = bg[y * gw + x]; g1[y * gw + x] = v < m * 0.5 ? m * 0.85 : v; }
     for (let r = 0; r < 2; r++) { const t = new Float32Array(g1.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < gw && Y < gh) { s += g1[Y * gw + X]; c++; } } t[y * gw + x] = s / c; } g1 = t; }
     for (let i = 0; i < g1.length; i++) g1[i] = Math.max(g1[i], hi * 0.45, 40);
-    const col = pc.map(mid), sat = 1 - Math.min(...col) / Math.max(...col), wb = col.map(c => sat < 0.2 ? Math.max(...col) / c : 1); // うすい色かぶりは白に直す。ピンクや黄色の伝票はそのまま
+    const col = pc.map(mid), top = Math.max(...col), low = Math.min(...col), sat = 1 - low / top, lit = low === col[2] ? sat < 0.24 && col[1] / top > 0.94 - sat * 0.45 : sat < (low === col[0] ? 0.12 : 0.07), wb = col.map(c => lit ? top / c : 1); // 照明の色かぶり（電球の黄色、日かげの青）は白に直す。ピンクや黄色の伝票の色は残す
     for (let y = 0; y < H; y++) { const Y = cl((y + 0.5) / B - 0.5, 0, gh - 1), y0 = Y | 0, y1 = Math.min(gh - 1, y0 + 1), fy = Y - y0; for (let x = 0; x < W; x++) {
       const X = cl((x + 0.5) / B - 0.5, 0, gw - 1), x0 = X | 0, x1 = Math.min(gw - 1, x0 + 1), fx = X - x0, b = (g1[y0 * gw + x0] * (1 - fx) + g1[y0 * gw + x1] * fx) * (1 - fy) + (g1[y1 * gw + x0] * (1 - fx) + g1[y1 * gw + x1] * fx) * fy, i = (y * W + x) * 4;
       for (let q = 0; q < 3; q++) { let v = D[i + q] * wb[q] / b; v = (v - 0.16) / 0.8; D[i + q] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
     } }
   }
-  return {find, cut, small, order};
+  // ---- 画面 ----
+  const css = document.createElement('style'); css.textContent = `
+.lhl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lhp{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;padding:48px 14px calc(232px + env(safe-area-inset-bottom))}
+.lhp canvas,.lhp img{max-width:100%;max-height:100%;box-shadow:0 0 0 2px var(--g)}
+.lhe{position:absolute;inset:0;background:#000;z-index:5}
+.lhe canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+.lhe .lp{width:132px;height:132px;top:calc(10px + env(safe-area-inset-top));border-radius:50%;border:2px solid var(--g);background:#000;display:none;pointer-events:none}
+.lhe .bb{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:14px 12px calc(14px + env(safe-area-inset-bottom));background:#000}
+.lhe .bb button{flex:1;font:inherit;font-weight:700;min-height:52px;border-radius:10px;border:1px solid var(--l);background:#111;color:var(--ink)}
+.lhe .bb .go{flex:1.6;background:var(--gg);border-color:var(--g);color:#111}.lhe .bb .go:disabled{opacity:.4}`; document.head.appendChild(css);
+  const GOLD = '#f0c75e', path = (g, p) => { g.beginPath(); p.forEach((o, i) => i ? g.lineTo(o[0], o[1]) : g.moveTo(o[0], o[1])); g.closePath(); };
+  /** カメラに映っている紙を金色の線で囲み続ける。on() が偽のあいだは休む。返す関数で終わり */
+  function live(v, on) {
+    const c = document.createElement('canvas'); c.className = 'lhl'; v.after(c); const g = c.getContext('2d'); let end = false, last = null, miss = 0;
+    const tick = () => { if (end) return; let ms = 0; if (on() && v.videoWidth) {
+      const t = performance.now(), W = v.videoWidth, H = v.videoHeight, f = find(v, W, H, false); ms = performance.now() - t;
+      if (f && f.ok) { const near = last && f.q.every((o, i) => Math.hypot(o[0] - last[i][0], o[1] - last[i][1]) < 0.05); last = near ? f.q.map((o, i) => [(o[0] + last[i][0]) / 2, (o[1] + last[i][1]) / 2]) : f.q; miss = 0; } else if (++miss > 2) last = null;
+      const r = devicePixelRatio || 1, cw = c.clientWidth, ch = c.clientHeight, k = Math.min(cw / W, ch / H); c.width = cw * r; c.height = ch * r;
+      if (last) { g.scale(r, r); path(g, last.map(o => [(cw - W * k) / 2 + o[0] * W * k, (ch - H * k) / 2 + o[1] * H * k])); g.fillStyle = 'rgba(240,199,94,.16)'; g.fill(); g.strokeStyle = GOLD; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); }
+    } else { last = null; c.width = c.width; } setTimeout(tick, Math.max(200, ms * 1.5)); }; tick();
+    return () => { end = true; c.remove(); };
+  }
+  /** 切り出した紙を少しのあいだ大きく見せる。触ったら true（直したい）、そのままなら false */
+  function peek(front, pic, ms) {
+    return new Promise(done => { const el = document.createElement('div'); el.className = 'lhp'; el.appendChild(pic); front.before(el); let t = 0; const fin = x => { clearTimeout(t); el.remove(); peek.off = null; done(x); }; peek.off = () => fin(false); el.onclick = () => fin(true); t = setTimeout(() => fin(false), ms); });
+  }
+  /** 四隅を指で直す画面。返す形: {q, turn}。「消す」は null */
+  function edit(box, src, w, h, q0, turn0) {
+    return new Promise(done => {
+      const el = document.createElement('div'); el.className = 'lhe'; el.innerHTML = '<canvas class="ph"></canvas><canvas class="lp"></canvas><div class="bb"><button type="button" data-e="x">消す</button><button type="button" data-e="r">回す</button><button type="button" data-e="a">全体</button><button type="button" class="go" data-e="ok">決定</button></div>'; box.appendChild(el);
+      const [c, lp] = el.querySelectorAll('canvas'), g = c.getContext('2d'), lg = lp.getContext('2d'), go = el.querySelector('.go'), R = 64, Z = 2.6; let q = q0.map(o => o.slice()), turn = turn0 || 0, r, B, scr, drag = null;
+      const to = o => { const [x, y] = o, u = turn === 0 ? [x, y] : turn === 1 ? [1 - y, x] : turn === 2 ? [1 - x, 1 - y] : [y, 1 - x]; return [B.x + u[0] * B.w, B.y + u[1] * B.h]; };
+      const from = p => { const x = cl((p[0] - B.x) / B.w, 0, 1), y = cl((p[1] - B.y) / B.h, 0, 1); return turn === 0 ? [x, y] : turn === 1 ? [y, 1 - x] : turn === 2 ? [1 - x, 1 - y] : [1 - y, x]; };
+      const photo = (g, s) => { g.save(); g.translate(B.x + B.w / 2, B.y + B.h / 2); g.rotate(turn * Math.PI / 2); const [a, b] = turn % 2 ? [B.h, B.w] : [B.w, B.h]; g.drawImage(s, -a / 2, -b / 2, a, b); g.restore(); };
+      const good = () => { let s = 0; for (let k = 0; k < 4; k++) { const [u, v, z] = [0, 1, 2].map(i => { const o = q[(k + i) % 4]; return [o[0] * w, o[1] * h]; }), A = (v[0] - u[0]) * (z[1] - v[1]) - (v[1] - u[1]) * (z[0] - v[0]); if (A <= 0) return false; s += u[0] * v[1] - u[1] * v[0]; } return s / 2 > w * h * 0.01; };
+      const draw = () => {
+        const ok = good(), P = q.map(to), cw = c.width / r, ch = c.height / r; go.disabled = !ok; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, cw, ch); photo(g, scr);
+        g.beginPath(); g.rect(0, 0, cw, ch); P.forEach((o, i) => i ? g.lineTo(o[0], o[1]) : g.moveTo(o[0], o[1])); g.closePath(); g.fillStyle = 'rgba(0,0,0,.55)'; g.fill('evenodd');
+        const line = (g, lw) => { path(g, P); g.strokeStyle = ok ? GOLD : '#ff5a4d'; g.lineWidth = lw; g.stroke(); }; line(g, 2.5);
+        P.forEach((o, i) => { g.beginPath(); g.arc(o[0], o[1], drag && drag.i === i ? 17 : 12, 0, 7); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); g.strokeStyle = ok ? GOLD : '#ff5a4d'; g.lineWidth = 3; g.stroke(); });
+        lp.style.display = drag ? 'block' : 'none'; if (!drag) return; const o = P[drag.i]; lp.style.left = drag.px > cw / 2 ? '10px' : 'auto'; lp.style.right = drag.px > cw / 2 ? 'auto' : '10px'; lp.width = lp.height = R * 2 * r;
+        lg.setTransform(r, 0, 0, r, 0, 0); lg.translate(R, R); lg.scale(Z, Z); lg.translate(-o[0], -o[1]); photo(lg, src); line(lg, 1); lg.setTransform(r, 0, 0, r, 0, 0); lg.strokeStyle = '#fff'; lg.lineWidth = 1; lg.beginPath(); lg.moveTo(R - 9, R); lg.lineTo(R + 9, R); lg.moveTo(R, R - 9); lg.lineTo(R, R + 9); lg.stroke();
+      };
+      const lay = () => { r = devicePixelRatio || 1; const cw = el.clientWidth, ch = el.clientHeight, bb = el.querySelector('.bb').offsetHeight, m = 22, [a, b] = turn % 2 ? [h, w] : [w, h], k = Math.min((cw - m * 2) / a, (ch - bb - m * 2) / b); c.width = cw * r; c.height = ch * r; B = {w: a * k, h: b * k}; B.x = (cw - B.w) / 2; B.y = (ch - bb - B.h) / 2; scr = small(src, w, h, Math.max(a, b) * k * r); draw(); };
+      const at = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      c.onpointerdown = e => { const p = at(e), P = q.map(to); let i = 0; P.forEach((o, k) => { if (Math.hypot(o[0] - p[0], o[1] - p[1]) < Math.hypot(P[i][0] - p[0], P[i][1] - p[1])) i = k; }); drag = {i, dx: P[i][0] - p[0], dy: P[i][1] - p[1], px: p[0]}; try { c.setPointerCapture(e.pointerId); } catch (x) {} draw(); }; // 角から離れたところを持っても動かせる（指で角がかくれない）
+      c.onpointermove = e => { if (!drag) return; const p = at(e); drag.px = p[0]; q[drag.i] = from([p[0] + drag.dx, p[1] + drag.dy]); draw(); }; c.onpointerup = c.onpointercancel = () => { drag = null; draw(); };
+      const fin = x => { removeEventListener('resize', lay); el.remove(); done(x); }; addEventListener('resize', lay);
+      el.querySelector('.bb').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.e; if (k === 'x') return fin(null); if (k === 'ok') return good() && fin({q, turn}); if (k === 'r') turn = (turn + 1) % 4; if (k === 'a') q = [[0, 0], [1, 0], [1, 1], [0, 1]]; lay(); };
+      lay();
+    });
+  }
+  return {find, cut, small, order, live, peek, edit};
 })();
