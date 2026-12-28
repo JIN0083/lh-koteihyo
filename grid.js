@@ -94,7 +94,7 @@ window.LHGrid = X => {
     const f = i < 5 ? ' fx x' + i : '', paid = j.ck; let s = '', h = '', cl = c.t; const v = c.t === 'p' || c.k === 'id' ? '' : get(j, c.k);
     if (c.t === 'd') h = v === '1' ? '●' : esc(md(v)); else if (c.t === 'b') h = box(v); else if (c.k === 'y') h = v === '' ? '' : Number(v).toLocaleString('ja-JP'); else if (c.t === 'g') h = (j.g || []).map(x => `<b class="kb k${D().kinds.indexOf(x)}">${esc(x)}</b>`).join('');
     else if (c.t === 't') { h = esc(v); const b = tc(v); if (b && !paid) s = `background-color:${b};color:#111`; } else if (c.k === 'id') h = !isT(j.id) ? esc(j.id) : empty(j) ? '' : named(j) && !stuck[j.id] ? '…' : '<s>未保存</s>';
-    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(st)}<small>${esc(md(j.dt[n]))}</small>`; if (!paid) s = `background-color:${SC[st]};color:#111`; } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : esc(v), cl += LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
+    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(st)}<small>${esc(md(j.dt[n]))}</small>`; if (!paid) s = `background-color:${SC[st]};color:#111`; } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : (c.k === 'q' && v && !isT(j.id) ? X.why.btn(j.id) : '') + esc(v), cl += c.k === 'q' && v && !isT(j.id) ? ' lg qq' : LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
     return `<td class="${cl}${f}"${s ? ` style="${s}"` : ''}${LONG[c.k] && v.length > 9 ? ` title="${esc(v)}"` : ''}>${h}</td>`;
   }
   const line = j => C.map((c, i) => td(j, c, i)).join(''), cls = j => (j.ck ? 'pd' : '') + (isT(j.id) ? ' nw' : '');
@@ -243,11 +243,11 @@ window.LHGrid = X => {
     const s = $('gxs1'), at = e => { const t = e.target.closest('td'); return t ? [t.parentNode.rowIndex - 1, t.cellIndex] : null; };
     s.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; });
     s.addEventListener('mousedown', e => {
-      const p = at(e); if (!p || e.button > 2) return; e.preventDefault(); if (ed && !commit(0, 0)) return; if (!e.button && e.target.closest('.rm')) { to(p[0], p[1]); return act('gone', R[p[0]].id); } const same = ri(G.cur) === p[0] && ci(G.cur) === p[1], was = !!P && same; if (e.button === 2) { if (!rect || p[0] < rect.r0 || p[0] > rect.r1) to(p[0], p[1]); return; }
+      const p = at(e); if (!p || e.button > 2) return; e.preventDefault(); if (ed && !commit(0, 0)) return; if (!e.button && e.target.closest('.rm')) { to(p[0], p[1]); return act('gone', R[p[0]].id); } if (!e.button && e.target.closest('.wy')) { to(p[0], p[1]); drag = null; return X.why.open(R[p[0]].id); } const same = ri(G.cur) === p[0] && ci(G.cur) === p[1], was = !!P && same; if (e.button === 2) { if (!rect || p[0] < rect.r0 || p[0] > rect.r1) to(p[0], p[1]); return; }
       to(p[0], p[1], e.shiftKey); if (!touch || same) ta.focus({preventScroll: true}); drag = null; if (!e.shiftKey && !was && e.target.closest('.bx')) return toggle(); const c = C[p[1]], ch = /[dhtgp]/.test(c.t) && !e.shiftKey && !was; if (!touch) drag = {p, moved: false, open: ch}; else if (ch) open(); else if (same) begin('e');
     });
     s.addEventListener('mousemove', e => { if (!drag || !(e.buttons & 1)) return; const p = at(e); if (!p || (p[0] === drag.l0 && p[1] === drag.l1)) return; if (!drag.moved && p[0] === drag.p[0] && p[1] === drag.p[1]) return; drag.moved = true; drag.l0 = p[0]; drag.l1 = p[1]; to(p[0], p[1], true); });
-    s.addEventListener('mouseup', () => { const d = drag; drag = null; if (d && d.open && !d.moved) open(); }); s.addEventListener('dblclick', e => { const p = at(e); if (p && /[sn]/.test(C[p[1]].t) && !e.target.closest('.bx')) { to(p[0], p[1]); begin('e'); } });
+    s.addEventListener('mouseup', () => { const d = drag; drag = null; if (d && d.open && !d.moved) open(); }); s.addEventListener('dblclick', e => { const p = at(e); if (p && /[sn]/.test(C[p[1]].t) && !e.target.closest('.bx,.wy')) { to(p[0], p[1]); begin('e'); } });
     s.addEventListener('contextmenu', e => { if (!at(e)) return; e.preventDefault(); ta.focus({preventScroll: true}); menu(e); });
     $('gxh').onclick = e => { const h = e.target.closest('[data-h]'); if (!h) return; const k = h.dataset.h; G.sort = !G.sort || G.sort.k !== k ? {k, d: 1} : G.sort.d > 0 ? {k, d: -1} : null; G.ord = null; draw(); };
     $('gx').addEventListener('click', e => {
@@ -255,5 +255,5 @@ window.LHGrid = X => {
     });
   }
   addEventListener('mousedown', e => { if (P && !P.el.contains(e.target) && !e.target.closest('#gxs1')) shut(); }, true); addEventListener('resize', () => { if ($('gx')) { shut(); draw(); } });
-  return {draw, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, wait: () => !!(ed || fly || left().length || tmp.some(j => !empty(j)))};
+  return {draw, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, sent: id => !pend[id] && !(fly && fly[id]), wait: () => !!(ed || fly || left().length || tmp.some(j => !empty(j)))};
 };

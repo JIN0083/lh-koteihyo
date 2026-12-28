@@ -55,7 +55,7 @@
   let loading = false, lastAt = 0;
   async function load() {
     if (loading) return; loading = true; state(); const w = wr;
-    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); T3.again(); V.seal(D.co); keep(); bar(); if (E) { if (!E.ready) render(); } else if (!typing()) render(); else late = true; }
+    try { const d = await send('desk'); if (w !== wr || busy) { lastAt = 0; return; } lastAt = Date.now(); D = d; live = true; index(); T1.again(); T2.again(); T3.again(); V.seal(D.co); keep(); Why.again(); bar(); if (E) { if (!E.ready) render(); } else if (!typing()) render(); else late = true; }
     catch (e) { if (/未申請|未承認|合言葉/.test(e.message)) return login(e.message); if (D) toast(e.message + (live ? '' : '。前回の内容を出しています'), true); else { M.innerHTML = `<div class="ld"><span>${esc(e.message)}　<button class="bt" id="re">もう一度</button></span></div>`; $('re').onclick = load; } }
     finally { loading = false; state(); watch(0); }
   }
@@ -73,8 +73,8 @@
   /** 変わったところだけ入れ替える。中身が同じなら、画面はさわらない */
   function take1(r) {
     D.v = r.v; if (!r.ch) return; D.at = r.at; D.today = r.today; state(); if (r.jobs) r.jobs.sort((a, b) => no5(b.id) - no5(a.id)); let ch = 0;
-    ['jobs', 'cars', 'clients', 'pay', 'price', 'docs', 'ph'].forEach(k => { if (r[k] && JSON.stringify(r[k]) !== JSON.stringify(D[k])) { D[k] = r[k]; ch = 1; } }); if (/F/.test(r.ch)) Pic.fresh(); if (!ch) return;
-    index(); T1.again(); if (r.price) T2.again(); T3.again(); keep(); bar(); show();
+    ['jobs', 'cars', 'clients', 'pay', 'price', 'docs', 'ph', 'why'].forEach(k => { if (r[k] && JSON.stringify(r[k]) !== JSON.stringify(D[k])) { D[k] = r[k]; ch = 1; } }); if (/F/.test(r.ch)) Pic.fresh(); if (!ch) return;
+    index(); T1.again(); if (r.price) T2.again(); T3.again(); keep(); bar(); show(); Why.again();
   }
   addEventListener('focusin', e => { if (e.target.matches('input,textarea,select')) e.target._v = e.target.value; }); M.addEventListener('change', e => { e.target._v = e.target.value; });
   ['keydown', 'pointerdown', 'wheel'].forEach(k => addEventListener(k, () => { touchAt = Date.now(); if (k === 'pointerdown') down = true; }, {capture: true, passive: true})); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, () => { down = false; }, true)); addEventListener('blur', e => { if (e.target === window) down = false; });
@@ -88,7 +88,7 @@
   setInterval(() => { if (late && D) show(); }, 400);
   document.addEventListener('visibilitychange', () => { if (document.hidden) unwatch(); else { fail = 0; watch(0); } }); addEventListener('online', () => { fail = 0; watch(0); });
   /** この端末には、すぐ出すための一覧（番号・車名・お客様・進み具合）だけを置く。住所や電話、伝票の中身は置かない */
-  function keep() { store(KEEP, {v: 1, t: Date.now(), d: {at: D.at, today: D.today, staff: D.staff, kinds: D.kinds, steps: D.steps, paykind: D.paykind, carst: D.carst, url: D.url, jobs: D.jobs.map(j => ({...j, x: ''})), cars: D.cars.map(c => ({row: c.row, no: c.no, m: c.m, c: c.c, sk: c.sk, st: c.st})), clients: [], pay: [], docs: {}, old: [], price: {rate: 0, items: [], sets: []}, tax: null, co: {}}}); }
+  function keep() { store(KEEP, {v: 1, t: Date.now(), d: {at: D.at, today: D.today, staff: D.staff, kinds: D.kinds, steps: D.steps, paykind: D.paykind, carst: D.carst, url: D.url, jobs: D.jobs.map(j => ({...j, x: ''})), cars: D.cars.map(c => ({row: c.row, no: c.no, m: c.m, c: c.c, sk: c.sk, st: c.st})), clients: [], pay: [], docs: {}, old: [], price: {rate: 0, items: [], sets: []}, tax: null, co: {}, why: D.why}}); }
   function apply(r) {
     if (!r) return; if (r.cars) D.cars = r.cars; if (r.clients) D.clients = r.clients; if (r.pay) D.pay = r.pay; if (r.price) { D.price = r.price; T2.again(); }
     if (r.jobs) { const m = {}; D.jobs.forEach(j => m[j.id] = j); r.jobs.forEach(j => m[j.id] = j); D.jobs = Object.values(m); } if (r.gone) D.jobs = D.jobs.filter(j => !r.gone.includes(j.id)); index(); T3.again(); keep(); bar();
@@ -137,10 +137,10 @@
   async function route() {
     if (skip) { skip = false; return; } const h = decodeURIComponent(location.hash.slice(1)), a = h.split('/');
     if (E && !(a[0] === 'slip' && a[1] === E.id)) { if (!await leave()) { skip = true; location.hash = hash; return; } E = null; }
-    hash = h; sug(null); if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
+    hash = h; sug(null); if (plus && h !== 'slip/' + plus.id + '/est') plus = null; if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
     if (D) { bar(); render(); }
   }
-  function render() { if (!D) return; late = false; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') return T1.draw(); T1.off(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); if (h === 'list') return T3.draw(); drawCars(); }
+  function render() { if (!D) return; late = false; const h = location.hash.slice(1).split('/')[0]; if (!E && h === 'grid') { T1.draw(); return Why.place(); } T1.off(); Why.close(); if (E) return drawSlip(); if (h === 'pay') return drawPay(); if (h === 'due') return drawDue(); if (h === 'sales') return drawSales(); if (h === 'price') return T2.draw(); if (h === 'list') return T3.draw(); drawCars(); }
   addEventListener('hashchange', route);
   function login(t) {
     const w = /未承認/.test(t); store(KEEP, null); D = null; E = null; $('bar').innerHTML = '<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div>';
@@ -276,7 +276,7 @@
   const legal = () => { const d = cur(); if (!d || d.v.cars || !D.tax) return {}; const c = cars.find(x => x.row && nk(x.no) === nk(d.v.no)); return K.legal(d.v, d.v.sk || (c && c.sk) || '', D.tax, D.today, addM); };
   const stText = d => !d ? '' : d.rev !== d.done ? '未保存' : d.src === 'draft' ? '一時保存 ' + S(d.at).slice(5) : d.src === 'saved' ? 'PDF保存済み ' + S(d.at).slice(5) : d.src === 'copy' ? '見積書の写し' : '';
   async function drawSlip() {
-    if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; }
+    if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
     const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
     M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
       ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
@@ -335,6 +335,11 @@
   function addSet(s, at) {
     if (!s) return ''; const v = cur().v, full = o => nk(o.n + S(o.w)), a = s.items.filter(x => !v.lines.some(l => full(l) === nk(x.n) || nk(l.n) === nk(x.n))).map(x => { const it = D.price.items.find(i => (i.t === '作業' || i.t === '部品') && full(i) === nk(x.n)); return it ? lineOf(it, S(x.q)) : {k: '', n: x.n, w: '', q: '', p: '', h: '', l: ''}; });
     v.lines = v.lines.filter(used); v.lines.splice(at === undefined ? v.lines.length : Math.min(at, v.lines.length), 0, ...a); if (/車検/.test(s.n)) { inspFees(); if (!E.id && !E.kind) { E.kind = '車検'; drawLeft(); } } return s.n + 'のセットを' + a.length + '行入れました';
+  }
+  /** 「原因をさがす」で選んだ作業と部品を、見積書に入れる */
+  function addWhy() {
+    const p = plus.p, d = E.est, j = job(); plus = null; if (d.v.cars) return toast('この見積書には入れられません', true);
+    const r = window.LHWhy.put(d.v, p, D.price.items, it => lineOf(it), d.src === 'new' && j && !S(j.w).trim() ? j.q : ''); d.v.lines = norm({lines: d.v.lines}).lines; if (!r.n) return toast('もう入っています'); d.rev++; E.cu = r.at; toast(r.n + '行入れました'); setTimeout(() => { if (cur() === d && $('gd')) { touch(); const e = $('gd').children[r.at + 1]; if (e) e.scrollIntoView({block: 'nearest'}); } });
   }
   /** 車検の諸費用: 料金表に金額があればそれを、なければ印紙代・重量税・自賠責は車から計算して入れる */
   function inspFees() {
@@ -477,8 +482,13 @@
       <h2 style="margin-top:22px">${Y.m ? +Y.m.slice(5) + '月' : Y.y + '年'}の内訳</h2><div class="two2" style="margin-top:0">${T('お客様', by(j => who(j.c)).slice(0, 30))}${T('区分', by(j => (j.g || []).join('・')))}</div></div>`;
   }
 
+  // ===== 原因をさがす（管理表の「依頼内容」のボタン。why.js） =====
+  let plus = null; // 見積書を開いたら入れるもの
+  const Why = window.LHWhy({esc, send, toast, job: id => byJob[id], car: id => carOf[id], ix: id => ((D && D.why) || {})[id] || '', got: (id, ix) => { if (D) { D.why = {...D.why, [id]: ix}; keep(); } }, est: (id, p) => { plus = {id, p}; go('slip/' + id + '/est'); },
+    ready: async id => { for (let t = Date.now(); !T1.sent(id) && Date.now() - t < 20000;) await new Promise(r => setTimeout(r, 150)); if (!T1.sent(id)) throw new Error('依頼内容をまだ保存できていません。つながってから押してください'); }});
+
   // ===== 管理表（「2026」の表。grid.js） =====
-  const T1 = window.LHGrid({M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
+  const T1 = window.LHGrid({why: Why, M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
 
   // ===== 料金表と整備セット（price.js） =====
   const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});

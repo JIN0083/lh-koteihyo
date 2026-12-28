@@ -130,6 +130,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 <div class="thumbs" id="docThumbs"></div><div class="dbar"><button type="button" id="docUndo">1枚消す</button><button type="button" id="docAlbum">アルバムから</button><button type="button" class="go" id="docSave" disabled>PDFで保存 (0)</button></div><input type="file" accept="image/*" multiple id="docFile" hidden><div class="kinds" id="docKinds"><p>書類の種類は？</p><button type="button" data-dk="車検証">車検証</button><button type="button" data-dk="部品伝票">部品伝票</button><button type="button" data-dk="見積書">見積書</button><button type="button" data-dk="請求書">請求書</button><button type="button" data-dk="その他">その他</button><button type="button" class="cx" data-dk="">やめる</button></div><div class="cbar"><button type="button" id="camClose">閉じる</button><button type="button" class="shut" id="camShot" aria-label="撮影"></button><button type="button" id="camFlip">切替</button></div></div>
 <script src="invoice.js"></script>
 <script src="book.js"></script>
+<script src="why.js"></script>
 <script>
 {
 let S={jobs:[],staff:[],steps:[],kinds:[],form:{}},tab='today',pin='',me='',per=7,dd=null,nk=[],sf='',sm=null,gb=false,gt=null;
@@ -180,7 +181,7 @@ function unwatch(){clearTimeout(earT);if(ear){ear.abort();ear=null}}
 function watch(ms){clearTimeout(earT);earT=setTimeout(async()=>{if(ear||document.hidden||first||!S.v||qRun||Q.length)return;
   const a=ear=new AbortController(),v0=ver,t=Date.now();let next=0;
   try{const r=await post('sync',['app',S.v,ME],a.signal);if(ear!==a)return;if(!r.ok){if(/未申請|未承認|合言葉/.test(r.error)){ear=null;try{localStorage.removeItem(KEEP)}catch(e){}S.jobs=[];return askPin(r.error)}throw r.error}
-    const d=r.data;miss=0;if(ver===v0&&!qRun&&!Q.length&&!d.end){if(d.d){const k=x=>JSON.stringify([x.jobs,x.sk,x.staff]),same=k(S)===k(d.d);setS(d.d,true);if(!same)show()}else if(d.v)S.v=d.v;
+    const d=r.data;miss=0;if(ver===v0&&!qRun&&!Q.length&&!d.end){if(d.d){const k=x=>JSON.stringify([x.jobs,x.sk,x.staff]),same=k(S)===k(d.d);setS(d.d,true);if(!same)show();if(Why)Why.again()}else if(d.v)S.v=d.v;
       if(/[JBP]/.test(d.ch||'')&&(tab==='book'||tab==='money')&&window.LHBook&&LHBook.fresh)LHBook.fresh()}
     next=Math.max(0,400-(Date.now()-t))}
   catch(e){if(ear!==a)return;next=Math.min(60000,2000*2**miss++)}
@@ -233,7 +234,7 @@ function card(j){
   <div class="cx"></div>${marks(j)?`<div style="margin-top:4px">${marks(j)}</div>`:''}
   <div class="stk"><div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
   <div class="cli">${esc(j.c)}</div>
-  <div class="q">${esc(j.q||'（依頼内容なし）')}</div></div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
+  <div class="q${j.q&&Why?' qq':''}">${j.q&&Why?Why.btn(j.id)+'<span>'+esc(j.q)+'</span>':esc(j.q||'（依頼内容なし）')}</div></div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
   <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label>${closed(j)?`<input type="date" data-f="ce" value="${esc(j.ce||'')}">`:eb(j).replace('class="eb','style="width:100%" class="eb')}</div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
   <div class="sec">タスク</div><div class="tg">${tg}</div>
   <div class="sec sep">内容</div><div class="kd">${(S.kinds||[]).map(k=>{const on=(j.g||[]).includes(k);return `<button class="${on?'on':''}" style="--sc:${KC[k]||'#c9a24a'}" data-kind="${esc(k)}" aria-pressed="${on}">${esc(k)}</button>`}).join('')}</div>
@@ -420,7 +421,16 @@ $('me').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 {const h=document.querySelector('header'),f=()=>document.documentElement.style.setProperty('--hh',h.offsetHeight+'px');f();new ResizeObserver(f).observe(h)}// 固定する位置は、上の見出しの高さに合わせる
 $('fab').addEventListener('click',()=>{tab='new';render();scrollTo(0,0)});
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;if(tab!=='on')sf='';render()});
+// 見積書・請求書を開く。add: 「原因をさがす」で選んだ作業（見積書に足す）
+function openInv(id,a,add){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
+  openInvoice({job:{...j},est:a==='est',add,today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,pre:()=>WARM&&WARM.m[id]?JSON.parse(JSON.stringify({co:WARM.co,price:WARM.price,...WARM.m[id]})):null,got:d=>{if(WARM)WARM.m[id]=JSON.parse(JSON.stringify({inv:d.inv,est:d.est,draft:d.draft,addr:d.addr,car:d.car}))},
+      done:d=>{if(!Q.length&&!qRun){setS(d);render()}else quiet()},
+      held:on=>{const k=a==='est'?'est':'inv',o=S.jobs.find(x=>x.id===id);if(o){o.dr=(o.dr||[]).filter(x=>x!==k);if(on)o.dr.push(k)}if(!typing())render()},api})}
+// 原因をさがす: 依頼内容の横のボタン（why.js）
+const Why=window.LHWhy?LHWhy({phone:true,esc,toast,job:id=>S.jobs.find(j=>j.id===id),ix:id=>(S.jobs.find(j=>j.id===id)||{}).wy||'',got:(id,ix)=>{const j=S.jobs.find(x=>x.id===id);if(j)j.wy=ix},est:(id,p)=>openInv(id,'est',p),
+  send:async(fn,args)=>{let r;try{r=await post(fn,args)}catch(e){throw new Error('通信できませんでした')}if(!r.ok)throw new Error(r.error||'調べられませんでした');return r.data}}):null;
 m.addEventListener('click',e=>{
+  const wy=e.target.closest('[data-wy]');if(wy){Why.open(wy.dataset.wy);return}
   const en=e.target.closest('[data-end]');if(en){const j=S.jobs.find(x=>x.id===en.dataset.end);if(j)askEnd(j);return}
   const pa=e.target.closest('[data-pa]');
   if(pa){const j=S.jobs.find(x=>x.id===pa.closest('[data-pj]').dataset.pj),a=pa.dataset.pa;if(!j)return;
@@ -448,10 +458,7 @@ m.addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
   if(a==='doc'){openCam(c,'doc');return}
-  if(a==='inv'||a==='est'){const j=S.jobs.find(x=>x.id===id);if(!j)return;if(!window.openInvoice)return toast('画面を開き直してください',true);
-    openInvoice({job:{...j},est:a==='est',today:ymd(new Date()),esc,toast,mkPdf:window.mkPdf,pre:()=>WARM&&WARM.m[id]?JSON.parse(JSON.stringify({co:WARM.co,price:WARM.price,...WARM.m[id]})):null,got:d=>{if(WARM)WARM.m[id]=JSON.parse(JSON.stringify({inv:d.inv,est:d.est,draft:d.draft,addr:d.addr,car:d.car}))},
-      done:d=>{if(!Q.length&&!qRun){setS(d);render()}else quiet()},
-      held:on=>{const k=a==='est'?'est':'inv',o=S.jobs.find(x=>x.id===id);if(o){o.dr=(o.dr||[]).filter(x=>x!==k);if(on)o.dr.push(k)}if(!typing())render()},api});return}
+  if(a==='inv'||a==='est'){openInv(id,a);return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
   if(a==='cancelNo'){c.querySelector('.cx').innerHTML='';return}
   if(a==='cancelGo'){b.disabled=true;b.textContent='取り消し中…';call('cancelJob',[row,id],id+' を取り消しました');return}
