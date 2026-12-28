@@ -8,16 +8,17 @@ window.LHPics = function (X) {
   const show = id => L[id] ? L[id].a.length > 0 : has(id), jobs = c => c.jobs.slice(0, 40);
   /** 「写真」のタブ: この車の全部の案件の写真 */
   const page = c => `<div class="card phx">${jobs(c).map(j => `<section ${show(j.id) ? '' : 'hidden'}><h3>${esc(md(X.day0(j)))}　${esc(j.id)}　${esc(j.q || (j.g || []).join('・'))}</h3>${strip(j.id)}</section>`).join('')}<div class="none" ${jobs(c).some(j => show(j.id)) ? 'hidden' : ''}>${jobs(c).every(j => L[j.id]) ? '写真はまだありません' : '読み込んでいます…'}</div></div>`;
-  const count = c => { const a = jobs(c); return a.length && a.every(j => L[j.id]) ? a.reduce((t, j) => t + L[j.id].a.length, 0) : 0; };
+  const count = c => { const a = jobs(c); return a.every(j => L[j.id] || !has(j.id)) ? a.reduce((t, j) => t + (L[j.id] ? L[j.id].a.length : 0), 0) : 0; };
   const spots = () => [...M.querySelectorAll('[data-ph]')];
-  /** 画面に出ている案件の、まだ読んでいない写真を読む */
+  const want = () => { const c = M.querySelector('[data-tab="pic"]') && X.car(); return [...new Set(spots().map(e => e.dataset.ph).concat(c ? jobs(c).map(j => j.id).filter(has) : []))].filter(id => !L[id] || L[id].old); };
+  /** 画面に出ている案件と、この車の写真がある案件の、まだ読んでいない写真を読む */
   function need(ms) {
-    clearTimeout(tm); const ids = spots().map(e => e.dataset.ph).filter(id => !L[id] || L[id].old); if (!ids.length) return;
+    clearTimeout(tm); const ids = want(); if (!ids.length) return;
     tm = setTimeout(async () => {
       if (run) return need(300); run = true; ids.forEach(id => { if (L[id]) L[id].old = 0; });
       try { const r = await X.send('photos', [ids]), k = id => id.normalize('NFKC').replace(/[‐―ー−]/g, '-'); ids.forEach(id => { L[id] = {a: r[id] || r[k(id)] || [], old: L[id] ? L[id].old : 0}; }); bad = 0; paint(ids); }
       catch (e) { ids.forEach(id => { if (L[id]) L[id].old = 1; }); if (++bad < 4) setTimeout(need, 3000 * bad); else { X.toast('写真を読めませんでした', true); ids.forEach(id => { if (!L[id]) L[id] = {a: [], old: 1}; }); paint(ids); bad = 0; } }
-      finally { run = false; } if (spots().some(e => !L[e.dataset.ph] || L[e.dataset.ph].old) && !bad) need(200);
+      finally { run = false; } if (want().length && !bad) need(200);
     }, ms != null ? ms : ids.some(has) ? 120 : 800);
   }
   function paint(ids) {

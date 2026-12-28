@@ -484,7 +484,7 @@
   const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
 
   // ===== 車のページの写真（pics.js） =====
-  const Pic = window.LHPics({M, esc, md, day0, send, toast, D: () => D, count: () => { const c = theCar(), b = document.querySelector('[data-tab="pic"]'); if (c && b) b.textContent = '写真' + (Pic.count(c) ? '（' + Pic.count(c) + '）' : ''); }});
+  const Pic = window.LHPics({M, esc, md, day0, send, toast, D: () => D, car: () => theCar(), count: () => { const c = theCar(), b = document.querySelector('[data-tab="pic"]'); if (c && b) b.textContent = '写真' + (Pic.count(c) ? '（' + Pic.count(c) + '）' : ''); }});
 
   // ===== お客様台帳と車両台帳（ledger.js） =====
   const openCar = (key, q) => { U.car = key; U.job = ''; U.q = q; U.chip = 'all'; U.tab = 'his'; go(''); if ($('car')) document.querySelector('.cars').classList.add('v'); };
