@@ -153,8 +153,7 @@ function toast(t,err){const e=$('msg');e.textContent=t;e.className='msg'+(err?' 
 const API='https://script.google.com/macros/s/AKfycbyCZjx04FKrK279SqTNrMIPXLadQ4Q5IIyCdlX_wYX-XoHdAB0T-Q1Te93D7fmV_q17/exec';
 function call(fn,args,ok,cb){m.classList.add('busy');
   const fail=e=>{m.classList.remove('busy');const t=String(e&&e.message||e);if(/未申請|未承認|合言葉/.test(t))return askPin(t);toast(t,true)};
-  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]})})
-  .then(r=>r.json()).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);setS(d);if(ok)toast(ok);render()})
+  post(fn,args).then(r=>{if(!r.ok)return fail(r.error);const d=r.data;m.classList.remove('busy');if(cb)return cb(d);setS(d);if(ok)toast(ok);render()})
   .catch(()=>fail('通信できませんでした。電波を確認してください'))}
 // 押した結果はすぐ画面に出し、管理表への書き込みは後ろで順番に送る（画面を止めない）
 // 最後に読んだ一覧をこの端末に置き、次に開いたときはまずそれを出す（通信を待たない）。承認が外れたら消す
@@ -174,7 +173,9 @@ function sync(){if(qRun||!Q.length)return;qRun=true;let k=1;if(!Q[0][2])while(k<
   post(fn,args).then(r=>{qRun=false;if(!r.ok){if(ng)ng();else Q.length=0;toast(r.error||'保存できませんでした',true);setBusyDot();sync();return quiet()}
     if(!Q.length&&r.data){setS(r.data);if(!cb&&!typing())render()}setBusyDot();if(cb)cb(r.data);sync();if(!Q.length&&!qRun)watch(0)})
   .catch(()=>{qRun=false;Q.unshift(...it);setBusyDot();toast('通信できませんでした。電波が戻ったらもう一度送ります',true);setTimeout(sync,5000)})}
-const post=(fn,args,signal)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]}),signal}).then(r=>r.json());
+const post=(fn,args,signal)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:[pin,...args]}),signal}).then(r=>r.json()).then(r=>{if(r.mv)toDbx(r.mv);return r});
+// 請求か入金が変わった車: Dropbox のフォルダと請求書の控えを移してもらう。画面は待たない（届かなかった分は夜に移る）
+const toDbx=ids=>fetch(API,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'moved',args:[pin,ids]})}).catch(()=>{});
 // ほかの画面（パソコン・ほかの携帯・管理表）で書かれたら、すぐ取り込む。サーバーの sync は、どこかで書かれるまで返ってこない（長くて25秒）。返ってきたら取り込んで、また待つ
 const ME=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');let ear=null,earT=0,miss=0,behind=false,down=false;// behind: 新しくなったのに、まだ描き直していない
 function unwatch(){clearTimeout(earT);if(ear){ear.abort();ear=null}}
