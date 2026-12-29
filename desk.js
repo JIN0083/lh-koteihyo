@@ -351,7 +351,7 @@
   }
   /** フォルダに新しいコグニのPDFがあるとき: 金額がまだ無ければすぐ入れる。あれば、伝票を保存したあとに出たPDFのときだけ聞く */
   async function cgAuto() {
-    const me = E, c = me && me.cg, d = me && me.ready && cur(); if (!c || !c.o || me.tab === 'work' || !d || d.v.cars) return; const v = d.v, no = tail(v.no), pn = tail(c.o.head.no); if ((v.cg && v.cg.k === c.k) || cgNo().includes(c.k)) return;
+    const me = E, c = me && me.cg, d = me && me.ready && cur(); if (!c || !c.o || me.tab === 'work' || !d || d.v.cars) return; const v = d.v, no = tail(v.no), pn = tail(c.o.head.no); if ((v.cg && v.cg.k === c.k) || cgNo().includes(c.k)) return; const j = job(); if ((me.inv && me.inv.src === 'saved') || (j && (did(j, '請求') || did(j, '入金')))) return; // 請求が済んだ車には、自動では入れない
     if (Date.now() - (cgT.k || 0) < 3000 || document.querySelector('.ov')) { clearTimeout(cgT.w); cgT.w = setTimeout(cgAuto, 1500); return; } if (no && pn && no !== pn) return; if (cgSum(pack(v)) === 0) return cgPut(c.o, c.f, 'first', true); if (me.tab !== 'est' || (d.src !== 'new' && S(d.at) >= c.f.t)) return; cgUse(c.o, c.f);
   }
   /** 選んだPDFを入れる。もう金額があるときは、入れ方を聞く */
