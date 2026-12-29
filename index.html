@@ -219,6 +219,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const sd=(j,s)=>(j.dt||[])[S.steps.indexOf(s)]||'';// その工程を押した日
 const LONG=14;// 入庫からこの日数を超えたら「長期」
 const need=j=>!!j.k['入庫']&&!closed(j)&&!j.ce;// 入庫しているのに、いつ終わるかが書かれていない車
+const nob=j=>j.y===0&&!!j.k['入金'],stn=(j,s)=>s==='入金'&&nob(j)?'請求なし':s;// 0円で終わりにした車（管理システムの「請求なし」）
 const rel=s=>{const n=diff(T,pd(s));return n===0?'今日':n===1?'明日':md(s)};
 const ces=j=>rel(j.ce)+(j.ct?' '+j.ct:'');
 const eb=j=>closed(j)?'':`<button class="eb${need(j)?' need':''}" data-end="${esc(j.id)}">${j.ce?'終わる：'+ces(j):'いつ終わる'}</button>`;
@@ -232,11 +233,11 @@ function card(j){
   const I=pd(j.i),n=I?diff(I,T):null;
   const tg=S.steps.map(s=>{const on=!!j.k[s],d=dateOf[s]&&j[dateOf[s]];return `<button class="${on?'on':''}" style="--sc:${SC[s]||'#c9a24a'}" data-tog="${esc(s)}" aria-pressed="${on}">${esc(s)}${d?`<small>${md(d)}</small>`:''}</button>`}).join('');
   return `<div class="card" style="--c:${col(j.t)}" data-row="${j.row}" data-id="${esc(j.id)}">
-  <div class="hd"><span>${who(j.t)}　${esc(j.id)}　<span class="badge" style="--sc:${SC[j.s]||'#555'}">${esc(j.s)}</span></span><span class="days">${j.o?'納車 '+md(j.o):I?(n<=0?'今日入庫':'入庫'+n+'日目'):j.ie?(j.ie===ymd(T)?'今日入庫予定':'入庫予定 '+md(j.ie)):'受付 '+md(j.u)}<button class="xl" data-a="cancel" aria-label="この受付を取り消す">取消</button></span></div>
+  <div class="hd"><span>${who(j.t)}　${esc(j.id)}　<span class="badge" style="--sc:${SC[j.s]||'#555'}">${esc(stn(j,j.s))}</span></span><span class="days">${j.o?'納車 '+md(j.o):I?(n<=0?'今日入庫':'入庫'+n+'日目'):j.ie?(j.ie===ymd(T)?'今日入庫予定':'入庫予定 '+md(j.ie)):'受付 '+md(j.u)}<button class="xl" data-a="cancel" aria-label="この受付を取り消す">取消</button></span></div>
   <div class="cx"></div>${marks(j)?`<div style="margin-top:4px">${marks(j)}</div>`:''}
   <div class="stk"><div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
   <div class="cli">${esc(j.c)}</div>
-  <div class="q${j.q&&Why?' qq':''}">${j.q&&Why?Why.btn(j.id)+'<span>'+esc(j.q)+'</span>':esc(j.q||'（依頼内容なし）')}</div></div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
+  <div class="q${j.q&&Why?' qq':''}">${j.q&&Why?Why.btn(j.id)+'<span>'+esc(j.q)+'</span>':esc(j.q||'（依頼内容なし）')}</div></div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null&&!nob(j)?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
   <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label>${closed(j)?`<input type="date" data-f="ce" value="${esc(j.ce||'')}">`:eb(j).replace('class="eb','style="width:100%" class="eb')}</div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
   <div class="sec">タスク</div><div class="tg">${tg}</div>
   <div class="sec sep">内容</div><div class="kd">${(S.kinds||[]).map(k=>{const on=(j.g||[]).includes(k);return `<button class="${on?'on':''}" style="--sc:${KC[k]||'#c9a24a'}" data-kind="${esc(k)}" aria-pressed="${on}">${esc(k)}</button>`}).join('')}</div>
@@ -266,7 +267,7 @@ function dayView(){
   const it=(j,ctl='',no=0)=>{const st=stAt(j),ev=[];
     if(j.i===ds)ev.push('この日入庫');if(!past&&!me&&j.pd&&!closed(j)){if(j.pd===ds)ev.push('この日やる');else if(j.pd>ds)ev.push(md(j.pd)+'にやる')}if(j.ie===ds&&!j.k['入庫'])ev.push('入庫予定');if(j.ce===ds&&!j.k['完成'])ev.push((isT?'今日完成予定':'完成予定')+(j.ct?' '+j.ct:''));if(j.oe===ds&&!j.k['納車'])ev.push(isT?'今日納車予定':'納車予定');
     const pl=[j.ce?'完成予定 '+md(j.ce)+(j.ct?' '+j.ct:'')+(sd(j,'完成')?'（'+md(sd(j,'完成'))+'完成）':''):'',j.oe?'納車予定 '+md(j.oe):''].filter(Boolean).join('　');
-    return `<div class="it${late_(j)?' lt':''}" style="--c:${col(j.t)}">${no?`<span class="no1">${no}</span>`:''}<span class="badge" style="--sc:${SC[st]||'#555'}">${esc(st)}</span>${ev.map(e=>`<span class="ev">${e}</span>`).join('')}${past?'':marks(j)} ${(j.g||[]).map(k=>`<span class="ev" style="background:${KC[k]}">${esc(k)}</span>`).join('')}<br><b>${esc(j.m||j.n||'車番なし')}</b>${j.m?' '+esc(j.n):''}　${esc(j.c)}<br><span class="w">${esc(j.q||j.w)}</span>${pl&&!ctl?`<div class="meta">${pl}</div>`:''}${ctl}</div>`};
+    return `<div class="it${late_(j)?' lt':''}" style="--c:${col(j.t)}">${no?`<span class="no1">${no}</span>`:''}<span class="badge" style="--sc:${SC[st]||'#555'}">${esc(stn(j,st))}</span>${ev.map(e=>`<span class="ev">${e}</span>`).join('')}${past?'':marks(j)} ${(j.g||[]).map(k=>`<span class="ev" style="background:${KC[k]}">${esc(k)}</span>`).join('')}<br><b>${esc(j.m||j.n||'車番なし')}</b>${j.m?' '+esc(j.n):''}　${esc(j.c)}<br><span class="w">${esc(j.q||j.w)}</span>${pl&&!ctl?`<div class="meta">${pl}</div>`:''}${ctl}</div>`};
   const block=g=>{const used=new Set();return sec.map(([h,f])=>{const a=g.filter(j=>!used.has(j)&&f(j));a.forEach(j=>used.add(j));
     a.sort((x,y)=>(!me&&!past?(planned(y)?1:0)-(planned(x)?1:0)||(planned(x)?x.po-y.po:0):0)||(late_(y)?1:0)-(late_(x)?1:0)||(x.ce||'9').localeCompare(y.ce||'9'));return a.length?`<h4>${h}（${a.length}）</h4>`+a.map(j=>it(j)).join(''):''}).join('')};
   const planned=j=>j.pd&&!closed(j)&&(j.pd===ds||(isT&&j.pd<ds));// この日にやると決めた車（今日は、残っている分も）

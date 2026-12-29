@@ -100,7 +100,8 @@
   // ===== データの見出し =====
   let cars = [], byJob = {}, carOf = {}, byCli = {}, old = [], oldId = {};
   const no5 = id => { const m = S(id).match(/^(\d+)-(\d+)$/); return m ? m[1] * 1e5 + +m[2] : 0; }, ST = s => D.steps.indexOf(s), did = (j, s) => j.k[ST(s)] === '1', on = (j, s) => j.dt[ST(s)] || '';
-  const stage = j => D.steps[j.k.lastIndexOf('1')] || '未受付', cli = n => byCli[nk(n)] || null, samaC = n => sama(n, (cli(n) || {}).k), day0 = j => on(j, '入庫') || j.ie || j.u;
+  const none = j => j.y === 0 && did(j, '入金'); // 請求なし: 0円で終わりにした車（請求金額 0 と入金の印）
+  const stage = j => none(j) ? '請求なし' : D.steps[j.k.lastIndexOf('1')] || '未受付', cli = n => byCli[nk(n)] || null, samaC = n => sama(n, (cli(n) || {}).k), day0 = j => on(j, '入庫') || j.ie || j.u;
   const IS = {on: j => did(j, '入庫') && !did(j, '納車'), wait: j => !did(j, '入庫') && !did(j, '納車'), bill: j => did(j, '納車') && !did(j, '請求') && !did(j, '入金'), due: j => did(j, '請求') && !did(j, '入金')};
   const CHIP = [['on', '入庫中'], ['wait', '入庫待ち'], ['bill', '未請求'], ['due', '入金待ち'], ['all', '全部']];
   const paid = id => D.pay.reduce((t, p) => t + (p.id === id ? p.y : 0), 0), rest = j => did(j, '入金') ? 0 : Math.max(0, (j.y || 0) - paid(j.id));
@@ -184,7 +185,7 @@
   }
   function jobTd(j) {
     const b = (k, t) => `<button type="button" class="${docSt(j.id, k)}" data-go="${k}">${t}</button>`, p = did(j, '入金');
-    return `<td>${esc(md(day0(j)))}</td><td>${esc(j.id)}</td><td>${kb(j.g)}</td><td class="q">${esc(j.q || j.w)}</td><td>${wh(j.t)}</td><td>${sb(j)}</td><td class="r">${j.y ? yen(j.y) : ''}</td><td><span class="db">${b('est', '見積書')}<button type="button" data-go="work">指示書</button>${b('inv', '請求書')}<button type="button" class="${p ? 'p' : paid(j.id) ? 'h' : ''}" data-go="pay">${p ? '入金済' : '入金'}</button></span></td>`;
+    return `<td>${esc(md(day0(j)))}</td><td>${esc(j.id)}</td><td>${kb(j.g)}</td><td class="q">${esc(j.q || j.w)}</td><td>${wh(j.t)}</td><td>${sb(j)}</td><td class="r">${j.y ? yen(j.y) : ''}</td><td><span class="db">${b('est', '見積書')}<button type="button" data-go="work">指示書</button>${b('inv', '請求書')}${none(j) ? '<button type="button" class="p" data-nb>請求なし</button>' : `<button type="button" class="${p ? 'p' : paid(j.id) ? 'h' : ''}" data-go="pay">${p ? '入金済' : '入金'}</button>`}</span></td>`;
   }
   /** 案件の欄を書き換えたとき: 書いている欄はそのままで、見出しの行と左の一覧だけ直す */
   const rowSync = j => { const r = document.querySelector('tr.jb.on'); if (r && r.dataset.job === j.id) r.innerHTML = jobTd(j); drawList(); };
@@ -195,7 +196,7 @@
     const v = docOf(j.id), r = v && calc(v), f = (n, l, h) => `<label class="${/textarea/.test(h) ? 'tp' : ''}" for="j_${n}">${l}</label>${h}`;
     return `<div class="g"><div class="fr">${f('t', '担当', `<select class="fi" id="j_t" data-j="t"><option></option>${opt(D.staff.concat(j.t && !D.staff.includes(j.t) ? [j.t] : []), j.t)}</select>`)}<span class="lb">区分</span><span class="tg" data-j="g">${D.kinds.map(x => `<button type="button" class="${(j.g || []).includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>
       ${f('q', '内容', `<input class="fi" id="j_q" data-j="q" value="${esc(j.q)}">`)}${f('w', '作業・部品', `<textarea class="fi" id="j_w" data-j="w" rows="3">${esc(j.w)}</textarea>`)}${f('ie', '入庫予定', `<input class="fi" type="date" id="j_ie" data-j="ie" value="${esc(j.ie)}">`)}${f('ce', '完成予定', `<span class="two"><input class="fi" type="date" id="j_ce" data-j="ce" value="${esc(j.ce)}"><input class="fi" type="time" data-j="ct" value="${esc(j.ct)}"></span>`)}${f('oe', '納車予定', `<input class="fi" type="date" id="j_oe" data-j="oe" value="${esc(j.oe)}">`)}${f('x', 'メモ', `<textarea class="fi" id="j_x" data-j="x" rows="2">${esc(j.x)}</textarea>`)}</div>
-      <div><div class="steps">${D.steps.map((s, i) => `<button type="button" class="${j.k[i] === '1' ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<small>${esc(md(j.dt[i]))}</small></button>`).join('')}</div>${v && !v.cars ? linesT(v, r) : ''}</div></div>${Pic.strip(j.id)}`;
+      <div><div class="steps">${D.steps.map((s, i) => `<button type="button" class="${j.k[i] === '1' ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<small>${esc(md(j.dt[i]))}</small></button>`).join('')}</div>${T1.nbOk(j) && !none(j) ? '<div class="nb"><button type="button" class="bt sm" data-nb>請求なし</button></div>' : ''}${v && !v.cars ? linesT(v, r) : ''}</div></div>${Pic.strip(j.id)}`;
   }
   const linesT = (v, r) => `<table class="mini"><thead><tr><th>項目</th><th>方法</th><th class="r">数量</th><th class="r">部品</th><th class="r">工賃</th></tr></thead><tbody>${(v.lines || []).filter(K.used).map(l => `<tr><td>${esc(l.n)}</td><td>${esc(l.w)}</td><td class="r">${num(l.p) ? esc(l.q || '1') : ''}</td><td class="r">${K.part(l) ? yen(K.part(l)) : ''}</td><td class="r">${num(l.l) ? yen(num(l.l)) : ''}</td></tr>`).join('')}${['tx', 'ti', 'nt'].flatMap(k => v[k] || []).filter(f => num(f.v)).map(f => `<tr><td colspan="4">${esc(f.n)}</td><td class="r">${yen(num(f.v))}</td></tr>`).join('')}${num(v.disc) ? `<tr><td colspan="4">値引き</td><td class="r">−${yen(num(v.disc))}</td></tr>` : ''}<tr><td colspan="4"><b>合計（税込）</b></td><td class="r"><b>${yen(r.total)}</b></td></tr></tbody></table>`;
   const F = (o, a) => a.map(([k, l, t, x]) => `<div class="fr"><label class="${t === 'area' ? 'tp' : ''}" for="f_${k}">${l}</label>${t === 'area' ? `<textarea class="fi" id="f_${k}" data-f="${k}" rows="2">${esc(o[k])}</textarea>` : Array.isArray(t) ? `<select class="fi" id="f_${k}" data-f="${k}">${opt(t.includes(o[k]) ? t : t.concat(o[k]), o[k])}</select>` : t === 'km' || t === 'kg' ? `<span class="sfx" data-s="${t === 'km' ? 'Km' : 'kg'}"><input class="fi r n" id="f_${k}" data-f="${k}" inputmode="numeric" value="${esc(money(S(o[k]).replace(/kg|km/i, '')))}"></span>` : `<input class="fi" id="f_${k}" data-f="${k}" ${t === 'date' ? 'type="date"' : ''} ${x || ''} value="${esc(o[k])}" autocomplete="off">`}</div>`).join('');
@@ -210,6 +211,7 @@
     if (E) return; const q = s => e.target.closest(s); let b;
     if (b = q('[data-chip]')) { U.chip = b.dataset.chip; U.q = ''; $('q').value = ''; U.car = U.job = ''; drawCars(); $('list').scrollTop = 0; return; }
     if (b = q('.rw')) return pick(b); if (b = q('[data-tab]')) { U.tab = b.dataset.tab; return drawCar(); } if (b = q('[data-to]')) { U.car = b.dataset.to; U.job = ''; U.tab = 'his'; drawList(); return drawCar(); }
+    if (b = q('[data-nb]')) { const r = b.closest('tr'); return T1.nobill(r.dataset.job || U.job).then(ok => { if (ok && !E && $('car')) drawCars(); }); }
     if (b = q('[data-go]')) { const id = b.closest('tr').dataset.job; return go(b.dataset.go === 'pay' ? 'pay/' + id : 'slip/' + id + '/' + b.dataset.go); }
     if (b = q('[data-st]')) return step(byJob[U.job], b.dataset.st); if (b = q('.tg[data-j] button')) { const j = byJob[U.job], x = b.textContent, g = D.kinds.filter(k => (j.g.includes(k)) !== (k === x)); j.g = g; b.classList.toggle('on'); rowSync(j); return setJob(j, {g}); }
     if (b = q('[data-c]')) { const c = theCar(), u = store(BUF); if (b.dataset.c === 'bufx') { store(BUF, null); return drawCars(); } if (b.dataset.c === 'bufo') return go(u.id ? 'slip/' + u.id + '/' + u.tab : 'new/' + u.tab + (u.car ? '/' + u.car : '')); if (b.dataset.c === 'newcar') { U.car = 'new'; U.job = ''; drawList(); drawCar(); document.querySelector('.cars').classList.add('v'); return $('f_no').focus(); } if (b.dataset.c === 'add') return recept(c); if (b.dataset.c === 'est') return newEst(c); }
@@ -490,7 +492,7 @@
     ready: async id => { for (let t = Date.now(); !T1.sent(id) && Date.now() - t < 20000;) await new Promise(r => setTimeout(r, 150)); if (!T1.sent(id)) throw new Error('依頼内容をまだ保存できていません。つながってから押してください'); }});
 
   // ===== 管理表（「2026」の表。grid.js） =====
-  const T1 = window.LHGrid({why: Why, M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
+  const T1 = window.LHGrid({why: Why, M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, none, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
 
   // ===== 料金表と整備セット（price.js） =====
   const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
