@@ -249,7 +249,7 @@
   const LN = ['k', 'n', 'w', 'q', 'p', 'h', 'l'], VF = ['h', 'k', 'z', 'a', 'tel', 'car', 'no', 'vin', 'ty', 'ts', 'rb', 'km', 'fr', 'wt', 'eco', 'd', 'due', 'in', 'out', 'sk', 'disc', 'target', 'dep', 'note', 'rate'], FK = [['tx', '課税'], ['ti', '税込'], ['nt', '非課税']];
   const WORDS = ['取替', '交換', '調整', '点検', '脱着', '修理', '清掃', '給油', '補充', '充電', '分解', '取付', '取外', '締付', '測定', '研磨', '溶接', '加工', '板金', '塗装', 'O/H'];
   /** 保存してある中身を、この画面で書ける形にそろえる（諸費用は種類つきの1列にする） */
-  function norm(v) { const o = {...v}; if (v.cars) return o; VF.forEach(k => o[k] = S(o[k])); o.k = o.k || '様'; o.lines = (v.lines || []).map(l => { const n = {}; LN.forEach(k => n[k] = S(l[k])); if (l.u) n.u = l.u; if (l.c) n.c = 1; return n; }); o.fees = FK.flatMap(a => (v[a[0]] || []).map(f => ({n: S(f.n), v: S(f.v), t: a[0], ...(f.u ? {u: f.u} : {}), ...(f.c ? {c: 1} : {})}))); return o; }
+  function norm(v) { const o = {...v}; if (v.cars) return o; VF.forEach(k => o[k] = S(o[k])); o.k = o.k || '様'; o.lines = (v.lines || []).map(l => { const n = {}; LN.forEach(k => n[k] = S(l[k])); if (l.u) n.u = l.u; if (l.c) n.c = l.c === 2 ? 2 : 1; if (l.b) n.b = S(l.b); return n; }); o.fees = FK.flatMap(a => (v[a[0]] || []).map(f => ({n: S(f.n), v: S(f.v), t: a[0], ...(f.u ? {u: f.u} : {}), ...(f.c ? {c: 1} : {})}))); return o; }
   const used = l => LN.some(k => !blank(l[k]));
   /** 保存する形に戻す: 空の行を除き、数字は区切りなしにする */
   function pack(v) {
@@ -283,7 +283,7 @@
     if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
     const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
     M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
-      ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['cg', 'コグニ'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
+      ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb"><button type="button" class="pcar" data-s="parts" tabindex="-1">車の図</button>${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['cg', 'コグニ'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
     head(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto();
   }
   function head() { const v = cur().v, c = theC(), e = $('sid'); if (!e) return; e.innerHTML = `${pl(v.no || (c && c.no) || '')}<div><div class="n1">${esc(v.car || (E.id ? '' : '新しい伝票'))}</div><div class="n2">${E.id ? esc(E.id) + '　' : ''}${esc(v.h ? sama(v.h, v.k) : '')}</div></div>`; const s = $('ss'), t = E.tab === 'work' ? '' : stText(cur()); s.textContent = t; s.classList.toggle('d', t === '未保存'); }
@@ -309,7 +309,7 @@
   /** 書き換えたあと: 未保存の印、控え、合計、プレビュー */
   let pvT = 0, bufT = 0;
   function touch(what) {
-    const d = cur(); d.rev++; head(); total(); if (what !== 'keep') sideLater(); clearTimeout(bufT); const me = E, t = E.tab === 'inv' ? 'inv' : 'est'; bufT = setTimeout(() => { if (E === me && dirty()) store(BUF, {id: E.id, car: E.car, tab: t, v: pack(E[t].v), base: E[t].base, kind: E.kind, t: E.t, at: Date.now()}); }, 700);
+    const d = cur(); d.rev++; if (PT.mat(d.v)) d.v.lines.forEach((l, i) => { const g = l.c === 2 && $('gd') && $('gd').querySelector(`[data-r="${i}"][data-l="p"]`); if (g && /^mat/.test(S(l.b))) { g.value = money(l.p); g.closest('.gr').querySelector('.am').textContent = K.part(l) ? yen(K.part(l)) : ''; } }); head(); total(); if (what !== 'keep') sideLater(); clearTimeout(bufT); const me = E, t = E.tab === 'inv' ? 'inv' : 'est'; bufT = setTimeout(() => { if (E === me && dirty()) store(BUF, {id: E.id, car: E.car, tab: t, v: pack(E[t].v), base: E[t].base, kind: E.kind, t: E.t, at: Date.now()}); }, 700);
   }
   const sideLater = () => { clearTimeout(pvT); pvT = setTimeout(() => { if (E && (E.side === 'pv' || E.tab === 'work')) preview(); }, 260); };
   function pages(dpi) { const d = cur(), v = pack(d.v), j = job(); return E.tab === 'work' ? K.work(v, D.co, E.id, j || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, dt: []}, dpi) : K.slip(E.tab === 'est', v, D.co, E.id, dpi); }
@@ -341,8 +341,14 @@
     if (!s) return ''; const v = cur().v, full = o => nk(o.n + S(o.w)), a = s.items.filter(x => !v.lines.some(l => full(l) === nk(x.n) || nk(l.n) === nk(x.n))).map(x => { const it = D.price.items.find(i => (i.t === '作業' || i.t === '部品') && full(i) === nk(x.n)); return it ? lineOf(it, S(x.q)) : {k: '', n: x.n, w: '', q: '', p: '', h: '', l: ''}; });
     v.lines = v.lines.filter(used); v.lines.splice(at === undefined ? v.lines.length : Math.min(at, v.lines.length), 0, ...a); if (/車検/.test(s.n)) { inspFees(); if (!E.id && !E.kind) { E.kind = '車検'; drawLeft(); } } return s.n + 'のセットを' + a.length + '行入れました';
   }
+  // ===== 車の図から選ぶ（parts.js） =====
+  const PT = window.LHParts;
+  function openParts() {
+    const me = E, d = cur(), h = document.querySelector('.slip'); if (!h || d.v.cars || h.querySelector('.pc')) return; sug(null);
+    PT.open(h, {v: () => cur().v, rate, used, calc: () => calc(pack(cur().v)), docs: () => Object.keys(D.docs).sort((a, b) => no5(b) - no5(a)).filter(id => id !== me.id).map(id => ({id, v: docOf(id)})), change: () => { if (E === me) { grid(); touch(); } }, close: () => { if (E === me) grid(); }});
+  }
   // ===== コグニセブンの見積書（PDF）を入れる =====
-  const CG = window.LHCogni, CGN = 'lhdeskcg', cgNo = () => store(CGN) || [], cgT = [], cgHas = v => v.lines.some(l => l.c) || v.fees.some(f => f.c), cgSum = p => { const r = calc(p); return r.pt + r.lb + r.tx + r.ti + r.nt; };
+  const CG = window.LHCogni, CGN = 'lhdeskcg', cgNo = () => store(CGN) || [], cgT = [], cgHas = v => v.lines.some(l => l.c === 1) || v.fees.some(f => f.c), cgSum = p => { const r = calc(p); return r.pt + r.lb + r.tx + r.ti + r.nt; };
   /** 車のフォルダを見る。新しいコグニのPDFがあれば読んで、見積書に入れる。p: 一覧で選んだ1枚 */
   async function cgLook(p) {
     const me = E, pdf = async f => CG.open(Uint8Array.from(atob(f.pdf), x => x.charCodeAt(0))); if (!me || !me.id || (me.cgb && !p)) return; if (p) return pdf((await send('cogni', [me.id, p, ''])).f);
@@ -362,7 +368,7 @@
   /** 伝票に入れる。m: first 金額がまだ無い、swap 入れ替える（コグニの行があれば、そこだけ）、add 下に足す。quiet: 自動で入れたとき（未保存にしない） */
   function cgPut(o, f, m, quiet) {
     const d = cur(), v = d.v, s = CG.slip(o), had = cgHas(v), was = JSON.stringify(v); if (s.err) return toast(s.err + '。入れていません', true); let L = v.lines.filter(used), F = v.fees.filter(x => !blank(x.n) || !blank(x.v)), at = L.length;
-    if (m === 'swap') { const i = L.findIndex(l => l.c); at = had ? (i < 0 ? L.length : i) : 0; L = had ? L.filter(l => !l.c) : []; F = had ? F.filter(x => !x.c) : []; } const other = cgSum({lines: L, ...Object.fromEntries(FK.map(a => [a[0], F.filter(x => x.t === a[0])]))}) !== 0;
+    if (m === 'swap') { const i = L.findIndex(l => l.c === 1); at = had ? (i < 0 ? L.length : i) : 0; L = had ? L.filter(l => l.c !== 1) : []; F = had ? F.filter(x => !x.c) : []; } const other = cgSum({lines: L, ...Object.fromEntries(FK.map(a => [a[0], F.filter(x => x.t === a[0])]))}) !== 0;
     L.splice(at, 0, ...s.lines); v.lines = norm({lines: L}).lines; v.fees = F.concat(s.fees); if (!other) { v.disc = s.disc; v.target = s.target; if (calc(pack(v)).total !== s.total) v.target = S(s.total); if (calc(pack(v)).total !== s.total) { d.v = JSON.parse(was); return toast('PDFの合計と合いませんでした。入れていません', true); } } else { v.target = ''; v.disc = S(num(m === 'add' ? v.disc : 0) + num(s.disc) || ''); }
     const h = o.head, set = {ts: h.ts, rb: h.rb, fr: h.fr, vin: h.vinx ? '' : h.vin, km: +h.km ? h.km : '', car: CG.name(h.car), no: h.nox || !/^\D+\d+\D+\d+$/.test(h.no) ? '' : h.no}; Object.keys(set).forEach(k => { if (set[k] && blank(v[k])) v[k] = S(set[k]); }); v.cg = {k: f.k, n: f.n}; E.tax = legal();
     grid(); fees(); drawLeft(); if (E.side === 'cg') side(); if (quiet) { head(); total(); sideLater(); } else touch(); toast('コグニの見積を入れました　¥' + yen(s.total));
@@ -376,7 +382,7 @@
   M.addEventListener('click', async e => {
     const b = E && e.target.closest('[data-cg]'); if (!b) return; const k = b.dataset.cg, v = cur().v;
     if (k === 'f') { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.onchange = () => cgFile(i.files[0]); return i.click(); }
-    if (k === 'x') { store(CGN, [v.cg.k, ...cgNo().filter(x => x !== v.cg.k)].slice(0, 60)); v.lines = v.lines.filter(l => !l.c); v.fees = v.fees.filter(x => !x.c); if (!cgSum(pack(v))) v.disc = v.target = ''; delete v.cg; grid(); fees(); touch(); return side(); }
+    if (k === 'x') { store(CGN, [v.cg.k, ...cgNo().filter(x => x !== v.cg.k)].slice(0, 60)); v.lines = v.lines.filter(l => l.c !== 1); v.fees = v.fees.filter(x => !x.c); if (!cgSum(pack(v))) v.disc = v.target = ''; delete v.cg; grid(); fees(); touch(); return side(); }
     const f = E.cg.a[k], me = E; if (!f) return; b.disabled = true; try { const o = E.cg.k === f.k ? E.cg.o : await cgLook(f.p); if (E === me) cgUse(o, f); } catch (x) { toast(x.message, true); } b.disabled = false;
   });
   addEventListener('keydown', () => { cgT.k = Date.now(); }, true); // 書いている途中には入れない
@@ -405,7 +411,7 @@
     if (t.dataset.v) { const k = t.dataset.v, was = v[k]; v[k] = t.classList.contains('n') ? t.value.replace(/,/g, '') : t.value; if (k === 'd' && E.tab === 'est' && v.d && (!v.due || (was && v.due === addM(was, 3)))) { v.due = addM(v.d, 3); $('v_due').value = v.due; }
       if (k === 'rate' && num(v.rate)) { const o = num(was) || D.price.rate; v.lines.forEach((l, i) => { if (!blank(l.h) && num(l.l) === Math.round(num(l.h) * o)) { l.l = S(Math.round(num(l.h) * num(v.rate))); const c = $('gd').querySelector(`[data-r="${i}"][data-l="l"]`); if (c) c.value = money(l.l); } }); }
       if (/^(no|fr|wt|ty|eco|d|sk)$/.test(k)) retax(); if (k === 'h') cliSug(t, c => { setV({h: who(c.c), k: c.k || '様', z: c.z, a: c.a, tel: c.tel}); touch(); }); if (k === 'no') { const q = fold(t.value); sug(t, q.length < 2 ? [] : cars.filter(c => c.row && fold(c.no).includes(q)).slice(0, 9).map(c => [`${pl(c.no)}<span class="t">${esc(c.m)}<small>${esc(who(c.c))}</small></span>`, () => fillCar(c)])); } return touch(); }
-    if (t.dataset.l) { const i = +t.dataset.r, k = t.dataset.l, L = v.lines, grew = i >= L.length; while (L.length <= i) L.push(blankLine()); const l = L[i]; l[k] = NC[k] ? t.value.normalize('NFKC').replace(/,/g, '') : t.value; const r = t.closest('.gr');
+    if (t.dataset.l) { const i = +t.dataset.r, k = t.dataset.l, L = v.lines, grew = i >= L.length; while (L.length <= i) L.push(blankLine()); const l = L[i]; if (k === 'p' && /^mat/.test(S(l.b))) l.b = 'mat'; l[k] = NC[k] ? t.value.normalize('NFKC').replace(/,/g, '') : t.value; const r = t.closest('.gr');
       if (k === 'h') { l.l = blank(l.h) ? l.l : S(Math.round(num(l.h) * rate())); r.querySelector('[data-l="l"]').value = money(l.l); } if (k === 'q' || k === 'p') { r.querySelector('.am').textContent = K.part(l) ? yen(K.part(l)) : ''; r.querySelector('[data-l="q"]').classList.toggle('lk', !!K.noQ(l)); }
       if (grew && L.length >= $('gd').children.length - 1) more(); if (k === 'n' || k === 'k') { const q = fold(t.value); sug(t, !q ? [] : find(q).map(it => [itemH(it), () => { const ln = useItem(it, i); cell(ln ? i + (it.p !== '' && it.u ? 0 : 1) : i, ln && it.p !== '' && it.u ? 'q' : 'n'); }])); } return touch(); }
     if (t.dataset.x) { const i = +t.dataset.r, f = v.fees, grew = i >= f.length; while (f.length <= i) f.push({n: '', v: '', t: 'tx'}); f[i][t.dataset.x] = t.dataset.x === 'v' ? t.value.replace(/,/g, '') : t.value; if (grew) { const g = $('fe').querySelector('.bd'), a = t.dataset.x, p = t.selectionStart; if (!e.isComposing) { fees(); const n = $('fe').querySelector(`[data-r="${i}"][data-x="${a}"]`); n.focus(); if (a !== 't') n.setSelectionRange(p, p); } }
@@ -436,6 +442,7 @@
     if (!(b = q('[data-s]'))) return; const s = b.dataset.s, L = v.lines;
     if (s === 'back') return go(from); if (s === 'tab') return tab(b.dataset.t); if (s === 'hold') return hold(); if (s === 'pdf' || s === 'print') return out(s); if (s === 'pay') return go('pay/' + E.id);
     if (s === 'copy') { if (!await ask('見積書の内容で書き直しますか？', [['もどる', null], ['写し直す', 1, 'go']])) return; const o = E.inv; copyInv(); E.inv.base = o.base; E.inv.src = o.src; E.inv.rev = o.rev + 1; E.inv.done = o.done; E.tax = legal(); drawSlip(); return touch(); }
+    if (s === 'parts') return openParts();
     if (s === 'insp') { E.tax = legal(); const n = inspFees(); fees(); touch(); return n ? null : toast('もう入っています'); } if (s === 'fx') { v.fees.splice(+b.dataset.r, 1); fees(); return touch(); }
     if (s === 'del') { const r = +b.dataset.r; if (r < L.length) { L.splice(r, 1); E.cu = r; grid(); touch(); } return cell(r, 'n'); }
     if (s === 'row') { const r = +b.dataset.r; E.cu = r; return sug(b, [['<span class="t">↑ 上へ動かす</span>', () => move(r, -1)], ['<span class="t">↓ 下へ動かす</span>', () => move(r, 1)], ['<span class="t">ここに行を入れる</span>', () => { while (L.length < r) L.push(blankLine()); L.splice(r, 0, blankLine()); grid(); touch(); cell(r, 'n'); }], ...(r < L.length ? [['<span class="t">この行を消す</span>', () => { L.splice(r, 1); grid(); touch(); cell(r, 'n'); }]] : [])]); }
