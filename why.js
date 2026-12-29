@@ -1,5 +1,5 @@
 // 原因をさがす: 依頼内容のボタンを押すと、その案件だけ、考えられる原因・作業・部品・工数を調べて出す。
-// 携帯の工程表（index.html）と、パソコンの管理表（desk.html）で同じものを使う。調べるのは Code.gs の whyGo。結果は案件ごとに残り、どの画面でも同じものを見る
+// 携帯の LH管理システム（index.html）と、パソコンの管理表（desk.html）で同じものを使う。調べるのは Code.gs の whyGo。結果は案件ごとに残り、どの画面でも同じものを見る
 (function () {
   const S = s => String(s ?? ''), nk = s => S(s).normalize('NFKC').replace(/\s+/g, '').toLowerCase();
   const mark = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return s ? s.length + '.' + (h >>> 0).toString(36) : ''; }; // Code.gs の deskMark_ と同じ

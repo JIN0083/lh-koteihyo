@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LH 工程表</title>
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b0b"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="工程表"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>LH管理システム</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b0b0b"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="LH管理システム"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{--bg:#0b0b0b;--p:#161616;--l:#2c2c2c;--ink:#f2efe8;--mu:#a39e92;--g:#d9ab2a;--g2:#ffd863;--gm:linear-gradient(135deg,#6e4a0c 0%,#c48a16 16%,#ffeaa0 34%,#fffbe6 41%,#e9b52a 54%,#fff1b8 66%,#bf8514 84%,#7c540e 100%);--gs:linear-gradient(180deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.28) 46%,rgba(255,255,255,0) 50%,rgba(0,0,0,0) 80%,rgba(80,45,0,.25) 100%);--gg:var(--gs),var(--gm);--gl:linear-gradient(90deg,#8a5f12,#e8b830 25%,#fff4c2 50%,#e8b830 75%,#8a5f12);--r:#e05a4f;--wait:#e0864a}
 *{box-sizing:border-box;min-width:0}
@@ -13,7 +13,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:3px so
 #desk{display:none;flex:none;font-size:14px;font-weight:700;color:var(--g2);text-decoration:none;border:1px solid var(--g);border-radius:6px;padding:6px 16px}@media(min-width:1000px){#desk{display:block}}
 #instHelp{position:fixed;inset:0;z-index:60;background:#000c;display:none;align-items:center;justify-content:center;padding:20px}#instHelp.show{display:flex}
 #instHelp div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:18px;max-width:360px;line-height:1.7}#instHelp b{color:var(--g2)}#instHelp button{margin-top:12px;width:100%;min-height:46px;font:inherit;font-weight:700;background:var(--gg);border:0;border-radius:10px}
-h1{margin:0;font-size:22px;font-weight:900;flex:1}h1 span{background:var(--gm);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,200,60,.35))}
+h1{margin:0;font-size:22px;font-weight:900;flex:1 0 auto;white-space:nowrap;letter-spacing:-.02em}@media(max-width:430px){h1{font-size:20px}.top{gap:8px}}@media(max-width:375px){h1{font-size:18px}.top #inst{padding:6px 9px;font-size:12px}.top .at{font-size:10px;line-height:1.25}}h1 span{background:var(--gm);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,200,60,.35))}
 #me{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
 #me[hidden]{display:none}#me button{flex:none;font:inherit;font-size:15px;font-weight:700;min-height:40px;padding:0 12px;border:2px solid var(--c);border-radius:8px;background:none;color:var(--c)}#me button[aria-pressed=true]{background:var(--c);color:#111}
 .who{display:inline-block;background:var(--c);color:#111;font-weight:900;font-size:15px;line-height:1.3;padding:2px 10px;border-radius:5px;white-space:nowrap}.sh span.who{font-size:16px;color:#111;margin-left:0}.sh span.who.no{color:#aaa}.who.no{background:none;color:#aaa;outline:1px dashed #888;outline-offset:-1px}
@@ -39,7 +39,9 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 96px}
 .card{background:var(--p);border:1px solid var(--l);border-left:10px solid var(--c);padding:12px 14px;margin-bottom:12px}
 .hd{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:13px}
 .car{font-size:26px;font-weight:900;line-height:1.2;margin-top:2px}
-.cli{font-size:20px;font-weight:700;color:var(--g2);line-height:1.3}
+.cli{font-size:20px;font-weight:700;color:var(--g2);line-height:1.3;display:flex;align-items:flex-start;gap:10px}.cli span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fx{flex:none;font:inherit;font-size:14px;font-weight:700;min-height:34px;padding:0 14px;border:1px solid var(--g);border-radius:6px;background:none;color:var(--g2);cursor:pointer}
+#fixQ{position:fixed;inset:0;z-index:55;background:#000c;display:none;padding:14px;overflow:auto}#fixQ.show{display:block}#fixQ>div{background:var(--p);border:2px solid var(--g);border-radius:12px;padding:14px 16px 16px;max-width:460px;margin:0 auto}#fixQ input,#fixQ textarea{width:100%;display:block}#fixQ textarea{min-height:64px;padding:10px 12px}
 .no{font-size:15px;color:var(--mu)}
 .q{font-weight:700;font-size:17px;margin-top:4px}.w{color:var(--mu);font-size:14px}
 .badge{display:inline-block;font-size:13px;font-weight:900;padding:2px 10px;border-radius:12px;background:var(--gg);color:#111}
@@ -119,7 +121,7 @@ button.go,#inst{position:relative;overflow:hidden}#fab{overflow:hidden}
 @keyframes shine{0%,60%{left:-60%}100%{left:130%}}
 @media (prefers-reduced-motion:reduce){#fab::after,button.go::after,#inst::after{animation:none;display:none}}
 </style></head><body>
-<header><div class="top"><h1>工程表 <span>LH</span></h1><button type="button" id="inst">アプリにする</button><a id="desk" href="desk.html">管理システム</a><div class="at" id="at"></div></div>
+<header><div class="top"><h1><span>LH</span>管理システム</h1><button type="button" id="inst">アプリにする</button><a id="desk" href="desk.html">パソコン用の画面</a><div class="at" id="at"></div></div>
 <div id="me" role="group" aria-label="表示する担当"></div>
 <nav id="nav"></nav></header>
 <button id="fab" hidden>＋ 受付</button>
@@ -208,7 +210,7 @@ function stepLocal(j,st,mode,amt){const k=S.steps.indexOf(st),td=ymd(T);j.dt=j.d
   if(st==='請求'&&mode===true&&amt!==''&&!isNaN(amt))j.y=Number(amt)}
 function askPin(t){const wait=/未承認/.test(t);
   m.innerHTML=wait?'<div class="card" style="--c:var(--g)"><div class="car">承認待ちです</div><p class="w">管理者がこのスマホを承認すると使えるようになります。承認されたら下のボタンを押してください。</p><div class="btns"><button class="b go" id="pinok">もう一度ひらく</button></div></div>'
-  :'<div class="card" style="--c:var(--g)"><div class="car">利用申請</div><p class="w">このスマホで工程表を使うには、管理者の承認が必要です。名前を入れて申請してください。</p><label for="pin">名前</label><input id="pin" autocomplete="name"><div class="btns"><button class="b go" id="pinok">利用申請する</button></div></div>';
+  :'<div class="card" style="--c:var(--g)"><div class="car">利用申請</div><p class="w">このスマホでLH管理システムを使うには、管理者の承認が必要です。名前を入れて申請してください。</p><label for="pin">名前</label><input id="pin" autocomplete="name"><div class="btns"><button class="b go" id="pinok">利用申請する</button></div></div>';
   $('pinok').onclick=()=>{if(wait)return call('getData',[]);const n=$('pin').value.trim();if(!n)return toast('名前を入れてください',true);
     m.classList.add('busy');fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'requestAccess',args:[pin,n]})})
     .then(r=>r.json()).then(r=>{m.classList.remove('busy');if(!r.ok)return toast(r.error,true);askPin('未承認')}).catch(()=>{m.classList.remove('busy');toast('通信できませんでした',true)})}}
@@ -236,7 +238,7 @@ function card(j){
   <div class="hd"><span>${who(j.t)}　${esc(j.id)}　<span class="badge" style="--sc:${SC[j.s]||'#555'}">${esc(stn(j,j.s))}</span></span><span class="days">${j.o?'納車 '+md(j.o):I?(n<=0?'今日入庫':'入庫'+n+'日目'):j.ie?(j.ie===ymd(T)?'今日入庫予定':'入庫予定 '+md(j.ie)):'受付 '+md(j.u)}<button class="xl" data-a="cancel" aria-label="この受付を取り消す">取消</button></span></div>
   <div class="cx"></div>${marks(j)?`<div style="margin-top:4px">${marks(j)}</div>`:''}
   <div class="stk"><div class="car">${esc(j.m||j.n||'車番なし')}${j.m?` <span class="no">${esc(j.n)}</span>`:''}</div>
-  <div class="cli">${esc(j.c)}</div>
+  <div class="cli"><span>${esc(j.c)}</span><button class="fx" data-a="fix" aria-label="お客様・車番・車名・依頼内容を直す">直す</button></div>
   <div class="q${j.q&&Why?' qq':''}">${j.q&&Why?Why.btn(j.id)+'<span>'+esc(j.q)+'</span>':esc(j.q||'（依頼内容なし）')}</div></div>${j.pd&&!closed(j)?`<div class="w">作業日：${md(j.pd)}${j.po<999?'（'+j.po+'番目）':''}</div>`:''}${j.w&&j.w!==j.q?`<div class="w">作業：${esc(j.w)}</div>`:''}${j.x?`<div class="w">メモ：${esc(j.x)}</div>`:''}${j.y!=null&&!nob(j)?`<div class="w">請求金額：¥${Number(j.y).toLocaleString('ja-JP')}</div>`:''}
   <div class="pl">${j.k['入庫']?'':`<div><label>入庫予定</label><input type="date" data-f="ie" value="${esc(j.ie||'')}"></div>`}<div><label>完成予定</label>${closed(j)?`<input type="date" data-f="ce" value="${esc(j.ce||'')}">`:eb(j).replace('class="eb','style="width:100%" class="eb')}</div><div><label>納車予定</label><input type="date" data-f="oe" value="${esc(j.oe||'')}"></div></div>
   <div class="sec">タスク</div><div class="tg">${tg}</div>
@@ -310,6 +312,24 @@ function endDraw(){const j=S.jobs.find(x=>x.id===eq.id),day=n=>ymd(new Date(T.ge
   <div class="d3">${[['今日',0],['明日',1],['あさって',2]].map(([l,n])=>`<button data-d="${day(n)}" aria-pressed="${eq.d===day(n)}">${l}</button>`).join('')}</div><label for="eqd">ほかの日</label><input type="date" id="eqd" value="${esc(eq.d)}">
   <div class="d3" style="grid-template-columns:repeat(4,1fr);margin-bottom:6px">${['10:00','12:00','15:00','17:00'].map(h=>`<button data-h="${h}" aria-pressed="${eq.h===h}" style="min-height:48px">${+h.slice(0,2)}時</button>`).join('')}</div><label for="eqh">ほかの時刻</label><select id="eqh"><option value="">時刻なし</option>${ts.map(h=>`<option${h===eq.h?' selected':''}>${h}</option>`).join('')}</select>
   <div class="btns"><button class="b sm" data-e="no" style="flex:1">あとで</button>${j.ce?'<button class="b sm" data-e="clr" style="flex:1">消す</button>':''}<button class="b go" data-e="ok" style="flex:2">決定</button></div></div>`}
+// ===== 受付のあとで、お客様・車番・車名・依頼内容を直す。変えたところだけ送る（Dropbox のフォルダ名・書類の名前・台帳・伝票の宛名は Code.gs の jobFix が合わせる） =====
+let fq=null;
+const fixVal=()=>({c:$('fxc').value,n:$('fxn').value,m:$('fxm').value,q:$('fxq').value}),fixDiff=()=>{const v=fixVal(),o={};for(const k in v)if(v[k]!==fq.v[k])o[k]=v[k].trim();return o};
+function askFix(j){let b=$('fixQ');if(!b){b=document.createElement('div');b.id='fixQ';document.body.append(b);
+    b.addEventListener('click',e=>{const x=e.target.closest('button');if(e.target===b)return Object.keys(fixDiff()).length?0:fixClose();if(!x)return;const a=x.dataset.x;if(a==='no')return fixClose();
+      const o=fixDiff(),n=Object.keys(o).length,j=S.jobs.find(y=>y.id===fq.id);if(!j)return fixClose();
+      if(a==='tel'){if(n)return toast('先に保存してください',true);fixClose();tab='book';render();scrollTo(0,0);LHBook.cli(j.c,j.id);return}
+      if(!n)return fixClose();const v={c:j.c,n:j.n,m:j.m,...o};if(!(v.c||v.n||v.m))return toast('お客様か車番か車名を入れてください',true);
+      fixClose();WARM=null;quick('jobFix',[j.row,j.id,o],'直しました',y=>Object.assign(y,o))})}
+  const cl=[...new Set(S.jobs.map(x=>x.c))].filter(Boolean);
+  b.innerHTML=`<div role="dialog" aria-label="お客様と車を直す"><b>${esc(j.id)}</b>
+  <label for="fxc">依頼者</label><input id="fxc" list="fxl" autocomplete="off" value="${esc(j.c)}"><datalist id="fxl">${cl.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="row2"><div><label for="fxn">車番</label><input id="fxn" autocomplete="off"${/^\d*$/.test(j.n)?' inputmode="numeric"':''} value="${esc(j.n)}"></div><div><label for="fxm">車名</label><input id="fxm" autocomplete="off" value="${esc(j.m)}"></div></div>
+  <label for="fxq">依頼内容</label><textarea id="fxq" rows="2">${esc(j.q)}</textarea>
+  ${j.c&&can('book')&&window.LHBook?'<div class="btns"><button class="b sm alt" data-x="tel" style="flex:1">電話・住所を直す</button></div>':''}
+  <div class="btns"><button class="b" data-x="no">やめる</button><button class="b go" data-x="ok" style="flex:2">保存</button></div></div>`;
+  fq={id:j.id};b.classList.add('show');b.scrollTop=0;fq.v=fixVal()}
+function fixClose(){document.activeElement&&document.activeElement.blur();$('fixQ').classList.remove('show');$('fixQ').innerHTML='';fq=null}
 const closed=j=>!!(j.k['完成']||j.k['納車']);// 作業が終わった車
 /** 作業する日を変える。order: その日の新しい並び（id） */
 function plan(j,date,order){const from=j.pd,ids=date?(order||S.jobs.filter(x=>x.pd===date&&x.id!==j.id&&x.t===j.t&&!closed(x)).sort((a,b)=>a.po-b.po).map(x=>x.id).concat(j.id)):[];
@@ -370,7 +390,7 @@ function newForm(){const F=S.form,cl=[...new Set(S.jobs.map(j=>j.c))].filter(Boo
 function nav(){const cnt=k=>S.jobs.filter(j=>mine(j)&&lists[k](j)).length;
  $('nav').innerHTML=TABS.filter(([v])=>can(v)).map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===(tab==='new'?'today':tab)}">${l}${lists[v]&&v!=='done'?`<b>${cnt(v)}</b>`:''}</button>`).join('')}
 const api=(fn,args)=>{if(fn==='saveDraft'||fn==='saveInv'){ver++;if(WARM)delete WARM.m[args[fn==='saveInv'?1:0]]}return post(fn,args).then(r=>{if(!r.ok)throw new Error(r.error);if(fn==='saveCar'||fn==='saveClient')WARM=null;return r.data})};
-const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPdf(){return window.mkPdf},refresh:()=>quiet(),
+const bookCtx={root:m,get today(){return ymd(new Date())},esc,toast,api,get mkPdf(){return window.mkPdf},refresh:()=>quiet(),card:id=>{const j=S.jobs.find(x=>x.id===id);tab=!j||j.k['納車']?'done':j.k['入庫']?'on':'wait';sf='';if(j&&!mine(j))me='';render();showCard(id)},
   receive:v=>{tab='new';render();if($('nc'))$('nc').value=v.c;if($('nn'))$('nn').value=v.n;if($('nm'))$('nm').value=v.m;scrollTo(0,0)}};// 台帳の車で受付
 const can=v=>!['book','money'].includes(v)||!!(S.see&&S.see[v]);// 見られる画面（管理表の「利用者」で決める）
 function skBar(){const a=(S.sk||[]).filter(c=>c.st!=='連絡済み');if(!a.length)return '';const o=a.filter(c=>c.d<0).length;// 車検満了日のお知らせ
@@ -460,6 +480,7 @@ m.addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.card'),row=+c.dataset.row,id=c.dataset.id;
   const a=b.dataset.a;
   if(a==='cam'){openCam(c);return}
+  if(a==='fix'){const j=S.jobs.find(x=>x.id===id);if(j)askFix(j);return}
   if(a==='doc'){openCam(c,'doc');return}
   if(a==='inv'||a==='est'){openInv(id,a);return}
   if(a==='cancel'){c.querySelector('.cx').innerHTML=`<div style="margin-top:10px;padding:12px;border:1px solid #c0392b;border-radius:6px;background:#2a1212"><b style="color:#ff8a8a">${esc(id)} を取り消しますか？</b><p class="w" style="margin:6px 0">管理表からこの行を削除します。Dropboxの車フォルダは消さずに、名前の頭に【取り消し】を付けて残します。</p><div class="btns" style="margin:0"><button class="b sm" data-a="cancelNo" style="flex:1">やめる</button><button class="b sm" data-a="cancelGo" style="flex:1;background:#c0392b;border-color:#c0392b;color:#fff">取り消す</button></div></div>`;return}
@@ -549,7 +570,7 @@ function mkPdf(imgs,mg=14){const en=new TextEncoder(),parts=[],offs=[];let len=0
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let ev=null;
 if('serviceWorker' in navigator){// 新しい版が出たら自分で入れ替える（さわっていないとき、または画面をはなれたとき）。開いたままでも古い版が残らない
   const sw=navigator.serviceWorker;let had=!!sw.controller,last=0,fresh=false,at=Date.now(),reg=null;['pointerdown','keydown','touchmove'].forEach(k=>addEventListener(k,()=>last=Date.now(),{capture:true,passive:true}));
-  const swap=()=>{if(!fresh||camBusy()||Q.length||qRun||PEND.length||typing()||document.querySelector('#cam.show,#inv.show,#endQ.show,#instHelp.show,.why')||m.querySelector('.cx:not(:empty)')||[...m.querySelectorAll('input:not([type=checkbox]),textarea')].some(e=>e.value!==e.defaultValue)||!(document.hidden||!last||Date.now()-last>15000))return;fresh=false;try{sessionStorage.setItem('lhtab',tab)}catch(e){}location.reload()};
+  const swap=()=>{if(!fresh||camBusy()||Q.length||qRun||PEND.length||typing()||document.querySelector('#cam.show,#inv.show,#endQ.show,#fixQ.show,#instHelp.show,.why')||m.querySelector('.cx:not(:empty)')||[...m.querySelectorAll('input:not([type=checkbox]),textarea')].some(e=>e.value!==e.defaultValue)||!(document.hidden||!last||Date.now()-last>15000))return;fresh=false;try{sessionStorage.setItem('lhtab',tab)}catch(e){}location.reload()};
   const look=()=>{if(reg&&Date.now()-at>60000){at=Date.now();reg.update().catch(()=>{})}swap()};
   sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}had=true});sw.register('sw.js').then(r=>{reg=r}).catch(()=>{});document.addEventListener('visibilitychange',look);setInterval(()=>{if(!document.hidden&&Date.now()-at>600000)look();else swap()},3000)}
 if(app)return;b.classList.add('show');
@@ -558,8 +579,8 @@ addEventListener('appinstalled',()=>{b.classList.remove('show');h.classList.remo
 const ok='<button type="button" id="instOk">わかった</button>';
 b.onclick=async()=>{if(ev){ev.prompt();const r=await ev.userChoice;ev=null;if(r.outcome==='accepted')b.classList.remove('show');return}
   let t;if(/Line\//i.test(ua))t='<b>LINEの中では入れられません</b><br>右上の「︙」から<b>「ブラウザで開く」</b>を押して、開いた画面でもう一度「アプリにする」を押してください。';
-  else if(/iPhone|iPad|iPod/i.test(ua))t='<b>iPhoneの場合</b><br>1. Safariで開く<br>2. 下の<b>共有ボタン（□に↑）</b>を押す<br>3. <b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「工程表」アイコンから開くとアプリになります。初回だけ、もう一度「利用申請」が必要です。';
-  else t='<b>Androidの場合</b><br>1. Chromeで開く<br>2. 右上の<b>「︙」</b>を押す<br>3. <b>「アプリをインストール」</b>または<b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「工程表」アイコンから開くとアプリになります。';
+  else if(/iPhone|iPad|iPod/i.test(ua))t='<b>iPhoneの場合</b><br>1. Safariで開く<br>2. 下の<b>共有ボタン（□に↑）</b>を押す<br>3. <b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「LH管理システム」アイコンから開くとアプリになります。初回だけ、もう一度「利用申請」が必要です。';
+  else t='<b>Androidの場合</b><br>1. Chromeで開く<br>2. 右上の<b>「︙」</b>を押す<br>3. <b>「アプリをインストール」</b>または<b>「ホーム画面に追加」</b>を押す<br><br>ホーム画面の「LH管理システム」アイコンから開くとアプリになります。';
   tx.innerHTML=t+ok;h.classList.add('show');document.getElementById('instOk').onclick=()=>h.classList.remove('show')}})();
 const qs=new URLSearchParams(location.search);
 if(qs.get('code')&&qs.get('state')){m.innerHTML='<p class="empty">Dropboxと連携中…</p>';

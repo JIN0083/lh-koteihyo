@@ -1,7 +1,7 @@
 {
-  "name": "LH 工程表",
-  "short_name": "工程表",
-  "description": "ライヴヘリテージの工程表",
+  "name": "LH管理システム",
+  "short_name": "LH管理システム",
+  "description": "ライヴヘリテージの受付・工程・請求",
   "id": "./",
   "start_url": "./",
   "scope": "./",
