@@ -7,7 +7,7 @@ window.LHGrid = X => {
   // 列は管理表と同じ並び。w 幅（広い画面 / せまい画面。なければ残りを分ける）、t 種類: s 文字 d 日付 n 数字 h 時刻 b チェック t 担当 g 区分 p 進捗 i 見るだけ
   const COLS = [['u', '受付日時', 'd', 62, 50], ['c', '依頼者', 's', 166, 104], ['n', '車番', 's', 60, 48], ['m', '車名', 's', 124, 92], ['t', '担当', 't', 66, 54], ['fd', 'フォルダ作成', 'b', 42, 36], ['g', '作業区分', 'g', 96, 78], ['q', '依頼内容', 's'], ['w', '作業内容', 's'], ['pr', '進捗', 'p', 184, 142],
     ['ie', '入庫予定', 'd', 58, 46], ['wd', '作業日', 'd', 58, 46], ['wo', '順番', 'n', 40, 32], ['ce', '完成予定', 'd', 58, 46], ['ct', '完成時刻', 'h', 58, 46], ['oe', '納車予定', 'd', 58, 46], ['y', '請求金額', 'n', 96, 76], ['ck', '入金チェック', 'b', 42, 36], ['id', '管理番号', 'i', 62, 52], ['x', 'メモ', 's']].map(a => ({k: a[0], h: a[1], t: a[2], w: a[3], n: a[4]}));
-  const STEP = i => ({k: 's' + i, h: D().steps[i], t: 'd', w: 52, n: 46}), LONG = {q: 1, w: 1, x: 1}, PLAN = {ie: 1, wd: 1, ce: 1, oe: 1}, BILL = 8, PAY = 9, ALL = COLS.map(c => c.k).filter(k => k !== 'pr' && k !== 'id').concat(Array.from({length: 10}, (_, i) => 's' + i));
+  const STEP = i => ({k: 's' + i, h: D().steps[i], t: 'd', w: 52, n: 46}), LONG = {q: 1, w: 1, x: 1}, PLAN = {ie: 1, wd: 1, ce: 1, oe: 1}, OUT = 7, BILL = 8, PAY = 9, ALL = COLS.map(c => c.k).filter(k => k !== 'pr' && k !== 'id').concat(Array.from({length: 10}, (_, i) => 's' + i));
   const G = {q: '', t: '', g: '', f: 'all', y: '', steps: false, sort: null, ord: null, hold: {}, cur: null, anc: null, sig: '', top: 0, left: 0}; try { G.steps = !!JSON.parse(localStorage.getItem(KEY) || '{}').steps; } catch (e) {}
   let C = [], R = [], H = [], W = [], tmp = [], ed = null, P = null, ta = null, touch = false, drag = null;
 
@@ -48,7 +48,7 @@ window.LHGrid = X => {
     if (c.k === 'n') return s.normalize('NFKC').trim(); return LONG[c.k] ? s.replace(/\s+$/, '') : s.replace(/\n/g, ' ').trim();
   }
   const BAD = {d: '日付を 12/28 のように入れてください', h: '時刻を 15:00 のように入れてください', n: '数字を入れてください', g: '車検・一般整備・板金から選んでください', b: ''};
-  const text = (j, c) => { if (c.t === 'p') { const i = j.k.lastIndexOf('1'); return i < 0 ? '' : D().steps[i] + (j.dt[i] ? ' ' + sl(j.dt[i]) : ''); } const v = c.k === 'id' ? (isT(j.id) ? '' : j.id) : get(j, c.k); return c.t === 'd' ? (v === '1' ? '●' : sl(v)) : c.t === 'b' ? (v ? 'TRUE' : 'FALSE') : S(v); };
+  const text = (j, c) => { if (c.t === 'p') { const i = j.k.lastIndexOf('1'); return i < 0 ? '' : X.stage(j) + (j.dt[i] ? ' ' + sl(j.dt[i]) : ''); } const v = c.k === 'id' ? (isT(j.id) ? '' : j.id) : get(j, c.k); return c.t === 'd' ? (v === '1' ? '●' : sl(v)) : c.t === 'b' ? (v ? 'TRUE' : 'FALSE') : S(v); };
 
   // ===== 書く・戻す・送る =====
   let pend = {}, fly = null, tm = 0, held = false, bad = 0, undo = [], redo = [], stuck = {}, gone = {}; // stuck: 断られた新しい行。次に直すまで送らない。gone: 消している途中の行
@@ -57,7 +57,7 @@ window.LHGrid = X => {
   function set(list, back) {
     const B = {}, by = {}; list = list.filter(o => { const j = jobOf(o.id); if (!j || o.v === null || o.v === undefined || get(j, o.k) === o.v) return false; if (!B[o.id]) { B[o.id] = snap(j); by[o.id] = []; } put(j, o.k, o.v); by[o.id].push(o.k); return true; }); if (!list.length) return 0;
     const h = []; Object.keys(B).forEach(id => { const j = jobOf(id); rules(j, by[id]); const a = snap(j); ALL.forEach(k => { if (a[k] !== B[id][k]) h.push({id, k, v: B[id][k], n: a[k]}); }); G.hold[id] = 1; });
-    list.forEach(o => { (pend[o.id] = pend[o.id] || {})[o.k] = o.v; delete stuck[o.id]; }); if (back) back.push(h); else { undo.push(h); if (undo.length > 100) undo.shift(); redo = []; } kick(120); draw(); return list.length;
+    list.forEach(o => { (pend[o.id] = pend[o.id] || {})[o.k] = o.v; delete stuck[o.id]; }); if (back) back.push(h); else { undo.push(h); if (undo.length > 100) undo.shift(); redo = []; } kick(120); if ($('gx')) draw(); return list.length;
   }
   function step(a, b) { const h = a.pop(); if (!h) return; const l = h.filter(o => o.v !== '1').map(o => ({id: o.id, k: o.k, v: o.v})), f = l.find(o => jobOf(o.id)); set(l, b); if (f) { G.cur = G.anc = {id: f.id, k: C.some(c => c.k === f.k) ? f.k : /^s\d/.test(f.k) ? 'pr' : 'c'}; paint(true); } }
   const ready = id => !isT(id) || (jobOf(id) && named(jobOf(id))), left = () => Object.keys(pend).filter(id => ready(id) && !stuck[id]);
@@ -94,7 +94,7 @@ window.LHGrid = X => {
     const f = i < 5 ? ' fx x' + i : '', paid = j.ck; let s = '', h = '', cl = c.t; const v = c.t === 'p' || c.k === 'id' ? '' : get(j, c.k);
     if (c.t === 'd') h = v === '1' ? '●' : esc(md(v)); else if (c.t === 'b') h = box(v); else if (c.k === 'y') h = v === '' ? '' : Number(v).toLocaleString('ja-JP'); else if (c.t === 'g') h = (j.g || []).map(x => `<b class="kb k${D().kinds.indexOf(x)}">${esc(x)}</b>`).join('');
     else if (c.t === 't') { h = esc(v); const b = tc(v); if (b && !paid) s = `background-color:${b};color:#111`; } else if (c.k === 'id') h = !isT(j.id) ? esc(j.id) : empty(j) ? '' : named(j) && !stuck[j.id] ? '…' : '<s>未保存</s>';
-    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(st)}<small>${esc(md(j.dt[n]))}</small>`; if (!paid) s = `background-color:${SC[st]};color:#111`; } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : (c.k === 'q' && v && !isT(j.id) ? X.why.btn(j.id) : '') + esc(v), cl += c.k === 'q' && v && !isT(j.id) ? ' lg qq' : LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
+    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(X.stage(j))}<small>${esc(md(j.dt[n]))}</small>`; if (!paid) s = `background-color:${SC[st]};color:#111`; } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : (c.k === 'q' && v && !isT(j.id) ? X.why.btn(j.id) : '') + esc(v), cl += c.k === 'q' && v && !isT(j.id) ? ' lg qq' : LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
     return `<td class="${cl}${f}"${s ? ` style="${s}"` : ''}${LONG[c.k] && v.length > 9 ? ` title="${esc(v)}"` : ''}>${h}</td>`;
   }
   const line = j => C.map((c, i) => td(j, c, i)).join(''), cls = j => (j.ck ? 'pd' : '') + (isT(j.id) ? ' nw' : '');
@@ -133,15 +133,24 @@ window.LHGrid = X => {
   function info() {
     const e = $('gxi'), j = G.cur && jobOf(G.cur.id), c = C[ci(G.cur)]; if (!e) return; if (!j || !c) { e.innerHTML = ''; return; } let t = c.t === 'b' ? '' : text(j, c); const nw = isT(j.id), n = rect ? (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1) : 1;
     if (n > 1) { const v = []; for (let i = rect.r0; i <= rect.r1; i++) for (let k = rect.c0; k <= rect.c1; k++) if (C[k].k === 'y' && R[i].y) v.push(R[i].y); t = n + 'マス' + (v.length ? '　合計 ' + X.yen(v.reduce((a, b) => a + b, 0)) + '円' : ''); }
-    const B = (a, s, k) => `<button type="button" class="${k || ''}" data-a="${a}">${s}</button>`, p = j.ck || j.k[PAY] === '1'; e.innerHTML = `<span class="v"><b>${esc(c.h)}</b><span>${esc(t)}</span></span>${nw ? '' : `<span class="w"><b>${esc(j.id)}</b>　${esc(X.samaC(j.c))}　${esc([j.n, j.m].filter(Boolean).join('　'))}</span><span class="db">${B('est', '見積書', X.docSt(j.id, 'est'))}${B('work', '指示書')}${B('inv', '請求書', X.docSt(j.id, 'inv'))}${B('pay', p ? '入金済' : '入金', p ? 'p' : '')}${B('car', '車の履歴')}${B('gone', '行を消す', 'rd')}</span>`}`;
+    const B = (a, s, k) => `<button type="button" class="${k || ''}" data-a="${a}">${s}</button>`, p = j.ck || j.k[PAY] === '1', nb = X.none(j); e.innerHTML = `<span class="v"><b>${esc(c.h)}</b><span>${esc(t)}</span></span>${nw ? '' : `<span class="w"><b>${esc(j.id)}</b>　${esc(X.samaC(j.c))}　${esc([j.n, j.m].filter(Boolean).join('　'))}</span><span class="db">${B('est', '見積書', X.docSt(j.id, 'est'))}${B('work', '指示書')}${B('inv', '請求書', X.docSt(j.id, 'inv'))}${nb ? '' : B('pay', p ? '入金済' : '入金', p ? 'p' : '')}${nbOk(j) ? B('nobill', '請求なし', nb ? 'p' : '') : ''}${B('car', '車の履歴')}${B('gone', '行を消す', 'rd')}</span>`}`;
   }
   async function act(a, id) {
-    const j = jobOf(id); if (!j || isT(id)) return; if (a === 'pay') return X.go('pay/' + id); if (a === 'car') return X.car(id); if (a !== 'gone') return X.go('slip/' + id + '/' + a);
+    const j = jobOf(id); if (!j || isT(id)) return; if (a === 'pay') return X.go('pay/' + id); if (a === 'car') return X.car(id); if (a === 'nobill') return nobill(id).then(back); if (a !== 'gone') return X.go('slip/' + id + '/' + a);
     const n = ri({id}), l = rect && n >= rect.r0 && n <= rect.r1 ? R.slice(rect.r0, rect.r1 + 1).filter(q => !isT(q.id)) : [j]; if (l.length > 20) return X.toast('一度に消せるのは20行までです', true);
     if (l.every(q => bare(q) && !X.docSt(q.id, 'est') && !X.docSt(q.id, 'inv')) || await sure(l, 'もどる')) remove(l.map(q => q.id)); // 中身のない行は、聞かずに消す
   }
   const back = () => { if (ta) ta.focus({preventScroll: true}); }, head = q => [q.id, X.samaC(q.c), q.n, q.m].filter(Boolean).join('　');
   async function sure(l, no) { const n = l.length, v = await X.ask(n > 1 ? n + '行' : head(l[0]), [[no, null], [n > 1 ? n + '行を消す' : 'この行を消す', 1, 'red']], n > 1 ? `<div class="rl">${l.map(q => `<div>${esc(head(q))}</div>`).join('')}</div>` : ''); back(); return v; }
+  /** 「請求なし」を出す車: まだ請求も入金もしていないか、0円の車 */
+  const nbOk = j => X.none(j) || (j.k[PAY] !== '1' && !j.ck && (j.y === 0 || (j.y === null && j.k[BILL] !== '1')));
+  /** 請求なし: 請求金額を0円にして、入金まで終わりにする。もう一度押すと取り消す。変えたときは true */
+  async function nobill(id) {
+    let j = jobOf(id); if (!j || !nbOk(j)) return false; const off = X.none(j), out = j.k[OUT] === '1';
+    if (off ? !await X.ask(head(j) + '　請求なしを取り消しますか？', [['もどる', null], ['取り消す', 1, 'go']]) : !out && !await X.ask('まだ納車になっていません。今日の納車にして、請求なしで終わりにしますか？', [['もどる', null], ['請求なしにする', 1, 'go']])) return false;
+    j = jobOf(id); if (!j || !nbOk(j) || X.none(j) !== off) return false; // 聞いている間に、ほかの画面で変わったとき
+    set(off ? [{id, k: 'y', v: ''}, {id, k: 'ck', v: false}, {id, k: 's' + BILL, v: ''}] : [{id, k: 'y', v: 0}, {id, k: 'ck', v: true}]); X.toast(id + (off ? ' の請求なしを取り消しました' : ' を請求なしで終わりにしました')); return true;
+  }
   /** 行を消す（受付の取り消し。「取消履歴」に残る）。画面からはすぐ消して、管理表はあとから。だめなら元に戻す */
   function remove(ids) {
     const was = {}; ids.forEach(id => { gone[id] = 1; was[id] = pend[id]; delete pend[id]; }); [undo, redo].forEach(a => { const b = a.map(h => h.filter(o => !gone[o.id])).filter(h => h.length); a.splice(0, a.length, ...b); }); G.anc = G.cur; draw(); back();
@@ -205,7 +214,7 @@ window.LHGrid = X => {
     const go = b => { if (b.dataset.d) return cal(j.dt[b.dataset.d], v => { set([{id, k: 's' + b.dataset.d, v}]); steps(); }, steps); const i = +b.dataset.v; shut(); set(cells('').flatMap(o => { const q = jobOf(o.id), z = q.k.lastIndexOf('1'), l = []; if (j.k[i] !== '1') return [{id: o.id, k: 's' + i, v: get(q, 's' + i) || D().today}]; for (let x = i === n && z === i ? i : i + 1; x < 10; x++) if (q.k[x] === '1') l.push({id: o.id, k: 's' + x, v: ''}); return l; })); };
     pop('sp', D().steps.map((s, i) => `<div><button type="button" data-v="${i}" class="${i === n ? 'on' : ''}" style="${j.k[i] === '1' ? 'background:' + SC[s] : ''}">${esc(s)}</button><button type="button" data-d="${i}" class="dt" ${j.k[i] === '1' ? '' : 'disabled'}>${j.k[i] === '1' ? esc(md(j.dt[i])) || '●' : ''}</button></div>`).join(''), go, keys(1, go), null, n + 1);
   }
-  function menu(e) { const id = G.cur.id, go = b => { shut(); act(b.dataset.v, id); }; if (isT(id)) return; pop('mn', [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書'], ['pay', '入金'], ['car', '車の履歴'], ['gone', 'この行を消す']].map(a => `<button type="button" data-v="${a[0]}">${a[1]}</button>`).join(''), go, keys(1, go), {left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY}, 0); }
+  function menu(e) { const id = G.cur.id, go = b => { shut(); act(b.dataset.v, id); }; if (isT(id)) return; pop('mn', [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書'], ...(X.none(jobOf(id)) ? [] : [['pay', '入金']]), ...(nbOk(jobOf(id)) ? [['nobill', X.none(jobOf(id)) ? '請求なしを取り消す' : '請求なし']] : []), ['car', '車の履歴'], ['gone', 'この行を消す']].map(a => `<button type="button" data-v="${a[0]}">${a[1]}</button>`).join(''), go, keys(1, go), {left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY}, 0); }
 
   // ===== コピー・貼り付け =====
   const q1 = s => /[\t\n"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s, tsv = () => { const a = []; for (let i = rect.r0; i <= rect.r1; i++) a.push(C.slice(rect.c0, rect.c1 + 1).map(c => q1(text(R[i], c))).join('\t')); return a.join('\n'); };
@@ -255,5 +264,5 @@ window.LHGrid = X => {
     });
   }
   addEventListener('mousedown', e => { if (P && !P.el.contains(e.target) && !e.target.closest('#gxs1')) shut(); }, true); addEventListener('resize', () => { if ($('gx')) { shut(); draw(); } });
-  return {draw, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, sent: id => !pend[id] && !(fly && fly[id]), wait: () => !!(ed || fly || left().length || tmp.some(j => !empty(j)))};
+  return {draw, nbOk, nobill, again: () => { again(); if (left().length) kick(0); }, off: () => { if (ed && ta) commit(0, 0, true); shut(); ed = null; ta = null; }, sent: id => !pend[id] && !(fly && fly[id]), wait: () => !!(ed || fly || left().length || tmp.some(j => !empty(j)))};
 };
