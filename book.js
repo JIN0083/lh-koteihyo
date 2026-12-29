@@ -27,6 +27,9 @@
     X.api('getBook', []).then(d => LI.seal(d.co).then(() => d)).then(d => { if (had && D !== had) return; if (!had) { D = d; if (el === me) draw(); return; } if (busy || V.car || V.cli || V.sum) return; const df = JSON.stringify(d) !== JSON.stringify(D); D = d; if (el === me && df && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea'))) draw(); }).catch(e => { if (el === me && !had) el.innerHTML = `<p class="empty">${e_(e && e.message || e)}</p>`; });
   }, fresh() { // ほかの画面で変わったとき: 開いている一覧だけ、後ろで新しくする
     const me = el; if (!X || !D || !me || !me.isConnected) return; X.api('getBook', []).then(d => LI.seal(d.co).then(() => { if (el !== me || busy || V.car || V.cli || V.sum) return; const df = JSON.stringify(d) !== JSON.stringify(D); D = d; if (df && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea'))) draw(); })).catch(() => {});
+  }, cli(n, from) { // 受付のカードの「電話・住所を直す」から。もどる・保存のあとは、そのカードへ
+    const me = el, at = () => { const c = D.clients.find(x => nk(x.c) === nk(n)), o = c ? {...c} : {row: 0, c: n, k: '様', z: '', a: '', tel: '', x: ''}; go({k: 'clients', cli: o, was: c ? c.c : '', car: null, cv: 'info', from}); return JSON.stringify(o); };
+    let was = D ? at() : ''; X.api('getBook', []).then(d => LI.seal(d.co).then(() => { if (el !== me || busy || (was && (!V.cli || V.from !== from || JSON.stringify(V.cli) !== was || el.contains(document.activeElement)))) return; D = d; at(); })).catch(() => {});
   }, warm(api) { if (!D) api('getBook', []).then(d => LI.seal(d.co).then(() => { if (!D) D = d; })).catch(() => {}); }};
   const go = p => { V = {...V, ...p}; draw(); scrollTo(0, 0); };
   function draw() { if (V.car) return carForm(); if (V.cli) return cliForm(); if (V.sum) return V.pages ? sumView() : sumForm(); (tab === 'book' ? book : money)(); }
@@ -122,8 +125,8 @@
     if (a === 'k') return go({k: d.v, sel: {}, q: ''});
     if (a === 'car') return go({car: {...(D.cars[+d.i] || {row: 0, no: '', mk: '', m: '', c: '', vin: '', fr: '', sk: '', km: '', st: '', x: ''})}, was: (D.cars[+d.i] || {}).no || '', cli: null, ct: '', up: V.cli || null});
     if (a === 'cli') return go({cli: {...(D.clients[+d.i] || {row: 0, c: '', k: '様', z: '', a: '', tel: '', x: ''})}, was: (D.clients[+d.i] || {}).c || '', car: null, cv: ''});
-    if (a === 'back') { if (V.pages) return go({pages: null}); if (V.up) return go({car: null, cli: V.up, was: V.up.c, up: null}); return go({car: null, cli: null, sum: null, up: null}); }
-    if (a === 'saveCar' || a === 'saveCli') { const o = V.car || V.cli; return run(b, () => X.api(a === 'saveCar' ? 'saveCar' : 'saveClient', [o.row, V.was, o]), r => { D = r; X.toast('保存しました'); X.refresh(); go({car: null, cli: null, up: null}); }); }
+    if (a === 'back') { if (V.from && V.cli) return X.card(V.from); if (V.pages) return go({pages: null}); if (V.up) return go({car: null, cli: V.up, was: V.up.c, up: null}); return go({car: null, cli: null, sum: null, up: null}); }
+    if (a === 'saveCar' || a === 'saveCli') { const o = V.car || V.cli; return run(b, () => X.api(a === 'saveCar' ? 'saveCar' : 'saveClient', [o.row, V.was, o]), r => { D = r; X.toast('保存しました'); X.refresh(); if (V.from && V.cli) return X.card(V.from); go({car: null, cli: null, up: null}); }); }
     if (a === 'recv') return X.receive({c: V.car.c, n: String(V.car.no).normalize('NFKC').match(/\d{1,4}$/)?.[0] || V.car.no, m: V.car.m});
     if (a === 'all') { const js = D.jobs.filter(j => nk(j.c) === d.c && (V.k === 'pay' ? j.kb && !j.kp : j.ko && !j.kb && !j.kp)), on = !js.every(j => V.sel[j.id]); js.forEach(j => { if (on) V.sel[j.id] = 1; else delete V.sel[j.id]; }); return money(); }
     if (a === 'paid') { const p = pick(); if (!V.sure) { V.sure = 1; b.textContent = p.length + '台を入金済みにする（もう一度押す）'; return; } V.sure = 0; return run(b, () => X.api('payMany', [p.map(j => j.id)]), r => { D = r; X.toast(p.length + '台を入金済みにしました'); X.refresh(); go({sel: {}}); }); }
