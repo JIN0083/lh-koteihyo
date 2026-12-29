@@ -282,11 +282,11 @@
   async function drawSlip() {
     if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
     const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
-    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
-      ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['cg', 'コグニ'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
+    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${E.tab === 'est' && !v.cars ? '<button type="button" class="bt gold" data-cg="b" id="cgb"></button>' : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
+      ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
     head(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto();
   }
-  function head() { const v = cur().v, c = theC(), e = $('sid'); if (!e) return; e.innerHTML = `${pl(v.no || (c && c.no) || '')}<div><div class="n1">${esc(v.car || (E.id ? '' : '新しい伝票'))}</div><div class="n2">${E.id ? esc(E.id) + '　' : ''}${esc(v.h ? sama(v.h, v.k) : '')}</div></div>`; const s = $('ss'), t = E.tab === 'work' ? '' : stText(cur()); s.textContent = t; s.classList.toggle('d', t === '未保存'); }
+  function head() { const v = cur().v, c = theC(), e = $('sid'); if (!e) return; e.innerHTML = `${pl(v.no || (c && c.no) || '')}<div><div class="n1">${esc(v.car || (E.id ? '' : '新しい伝票'))}</div><div class="n2">${E.id ? esc(E.id) + '　' : ''}${esc(v.h ? sama(v.h, v.k) : '')}</div></div>`; const s = $('ss'), t = E.tab === 'work' ? '' : stText(cur()); s.textContent = t; s.classList.toggle('d', t === '未保存'); cgBtn(); }
   const fi = (k, l, v, o = {}) => `<label class="${o.area ? 'tp' : ''}" for="v_${k}">${l}</label>${o.s ? `<span class="sfx" data-s="${o.s}">` : ''}${o.area ? `<textarea class="fi" id="v_${k}" data-v="${k}">${esc(v[k])}</textarea>` : o.a ? `<select class="fi" id="v_${k}" data-v="${k}">${opt(o.a.includes(v[k]) ? o.a : o.a.concat(v[k]), v[k])}</select>` : `<input class="fi${o.n ? ' r n' : ''}" id="v_${k}" data-v="${k}" ${o.d ? 'type="date"' : ''} ${o.n ? 'inputmode="numeric"' : ''} value="${esc(o.n ? money(v[k]) : v[k])}" autocomplete="off" spellcheck="false">`}${o.s ? '</span>' : ''}`;
   function leftF(d) {
     const v = d.v, est = E.tab === 'est', j = job(), hl = '<div class="hl"></div>', g = j ? j.g : E.kind ? [E.kind] : [];
@@ -316,7 +316,6 @@
   function preview() { const e = $('pv') || ($('bo') && ($('bo').innerHTML = '<div class="pv" id="pv"></div>', $('pv'))); if (!e) return; const w = Math.max(300, e.clientWidth), t = e.parentNode.scrollTop, p = pages(w * Math.max(1.6, devicePixelRatio || 1) / 210 * 25.4); e.replaceChildren(...p.map(x => x.c)); e.parentNode.scrollTop = t; }
   function side() {
     const e = $('bo'); if (!e) return; document.querySelectorAll('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === E.side)); if (E.side === 'pv') { e.innerHTML = '<div class="pv" id="pv"></div>'; return preview(); }
-    if (E.side === 'cg') return cgSide(e);
     if (E.side === 'set') { e.innerHTML = D.price.sets.map((s, i) => `<section class="se"><header><b>${esc(s.n)}</b><button type="button" class="bt sm go" data-set="${i}">入れる</button></header><ul class="${s.items.length > 7 ? 'c2' : ''}">${s.items.map(x => `<li>${esc(x.n)}</li>`).join('')}</ul></section>`).join('') || '<div class="none">ありません</div>'; return; }
     e.innerHTML = `<input class="fi" id="sq" placeholder="${E.side === 'price' ? '作業・部品・コード' : '作業・車名・お客様'}" style="margin-bottom:9px" autocomplete="off"><div id="sl"></div>`; $('sq').oninput = sideList; sideList();
   }
@@ -343,15 +342,23 @@
   }
   // ===== コグニセブンの見積書（PDF）を入れる =====
   const CG = window.LHCogni, CGN = 'lhdeskcg', cgNo = () => store(CGN) || [], cgT = [], cgHas = v => v.lines.some(l => l.c) || v.fees.some(f => f.c), cgSum = p => { const r = calc(p); return r.pt + r.lb + r.tx + r.ti + r.nt; };
-  /** 車のフォルダを見る。新しいコグニのPDFがあれば読んで、見積書に入れる。p: 一覧で選んだ1枚 */
-  async function cgLook(p) {
-    const me = E, pdf = async f => CG.open(Uint8Array.from(atob(f.pdf), x => x.charCodeAt(0))); if (!me || !me.id || (me.cgb && !p)) return; if (p) return pdf((await send('cogni', [me.id, p, ''])).f);
-    me.cgb = 1; const c = me.cg || {a: [], k: '', o: null}; try { const r = await send('cogni', [me.id, '', c.k]); c.a = r.a; if (r.f) { c.k = r.f.k; c.f = r.a.find(x => x.k === c.k); c.o = null; c.o = await pdf(r.f); } } catch (e) { console.warn('コグニ: ' + e.message); } me.cgb = 0; me.cg = c; if (E !== me) return;
-    if (E.side === 'cg' && $('bo')) side(); cgAuto();
+  // E.cg = {a: フォルダのPDF, k: いちばん新しいPDFの印, f: その1枚, o: 読んだ中身, r: {印: 読んだ中身。コグニでなければ null}, see: 見せたことのある印, at: 見た時刻}
+  const cgL = c => c ? c.a.filter(x => c.r[x.k] !== null) : [], cgN = c => cgL(c).filter(x => c.r[x.k] || /見積り/.test(x.n)), cgOpen = f => CG.open(Uint8Array.from(atob(f.pdf), x => x.charCodeAt(0)));
+  /** 車のフォルダを見る。新しいコグニのPDFがあれば読んで、見積書に入れる */
+  function cgLook() {
+    const me = E; if (!me || !me.id) return Promise.resolve(); if (me.cgb) return me.cgb; const c = me.cg || {a: [], k: '', o: null, r: {}, w: {}, see: null, at: 0};
+    return me.cgb = (async () => {
+      try { const r = await send('cogni', [me.id, '', c.k]); c.a = r.a.filter((x, i) => r.a.findIndex(y => y.k === x.k) === i); c.at = Date.now(); c.er = ''; if (r.f) { c.k = r.f.k; c.f = c.a.find(x => x.k === c.k); c.o = null; c.o = c.r[c.k] = await cgOpen(r.f); } } catch (e) { c.er = e.message; console.warn('コグニ: ' + e.message); }
+      me.cgb = null; me.cg = c; c.see = c.see || c.a.map(x => x.k); if (E !== me) return; cgBtn(); cgAuto();
+    })();
   }
-  /** フォルダに新しいコグニのPDFがあるとき: 金額がまだ無ければすぐ入れる。あれば、伝票を保存したあとに出たPDFのときだけ聞く */
+  /** 一覧の1枚を読む */
+  function cgGet(me, f) { const c = me.cg, k = f.k; if (c.r[k] !== undefined) return Promise.resolve(c.r[k]); return c.w[k] || (c.w[k] = send('cogni', [me.id, f.p, '']).then(r => cgOpen(r.f)).then(o => c.r[k] = o).finally(() => { delete c.w[k]; })); }
+  function cgBtn() { const b = $('cgb'), n = E && cgN(E.cg).length; if (b && !b.disabled) b.innerHTML = 'コグニ取り込み' + (n > 1 || (n && !cur().v.cg) ? `<i>${n}</i>` : ''); }
+  /** フォルダに新しいコグニのPDFがあるとき: 金額がまだ無ければすぐ入れる。あれば、伝票を保存したあとに出たPDFのときだけ聞く。2枚以上あるときは、開いている間に増えた1枚だけ（あとはボタンの一覧で選ぶ） */
   async function cgAuto() {
     const me = E, c = me && me.cg, d = me && me.ready && cur(); if (!c || !c.o || me.tab === 'work' || !d || d.v.cars) return; const v = d.v, no = tail(v.no), pn = tail(c.o.head.no); if ((v.cg && v.cg.k === c.k) || cgNo().includes(c.k)) return; const j = job(); if ((me.inv && me.inv.src === 'saved') || (j && (did(j, '請求') || did(j, '入金')))) return; // 請求が済んだ車には、自動では入れない
+    if (cgN(c).length > 1 && c.see.includes(c.k)) return;
     if (Date.now() - (cgT.k || 0) < 3000 || document.querySelector('.ov')) { clearTimeout(cgT.w); cgT.w = setTimeout(cgAuto, 1500); return; } if (no && pn && no !== pn) return; if (cgSum(pack(v)) === 0) return cgPut(c.o, c.f, 'first', true); if (me.tab !== 'est' || (d.src !== 'new' && S(d.at) >= c.f.t)) return; cgUse(c.o, c.f);
   }
   /** 選んだPDFを入れる。もう金額があるときは、入れ方を聞く */
@@ -365,20 +372,33 @@
     if (m === 'swap') { const i = L.findIndex(l => l.c); at = had ? (i < 0 ? L.length : i) : 0; L = had ? L.filter(l => !l.c) : []; F = had ? F.filter(x => !x.c) : []; } const other = cgSum({lines: L, ...Object.fromEntries(FK.map(a => [a[0], F.filter(x => x.t === a[0])]))}) !== 0;
     L.splice(at, 0, ...s.lines); v.lines = norm({lines: L}).lines; v.fees = F.concat(s.fees); if (!other) { v.disc = s.disc; v.target = s.target; if (calc(pack(v)).total !== s.total) v.target = S(s.total); if (calc(pack(v)).total !== s.total) { d.v = JSON.parse(was); return toast('PDFの合計と合いませんでした。入れていません', true); } } else { v.target = ''; v.disc = S(num(m === 'add' ? v.disc : 0) + num(s.disc) || ''); }
     const h = o.head, set = {ts: h.ts, rb: h.rb, fr: h.fr, vin: h.vinx ? '' : h.vin, km: +h.km ? h.km : '', car: CG.name(h.car), no: h.nox || !/^\D+\d+\D+\d+$/.test(h.no) ? '' : h.no}; Object.keys(set).forEach(k => { if (set[k] && blank(v[k])) v[k] = S(set[k]); }); v.cg = {k: f.k, n: f.n}; E.tax = legal();
-    grid(); fees(); drawLeft(); if (E.side === 'cg') side(); if (quiet) { head(); total(); sideLater(); } else touch(); toast('コグニの見積を入れました　¥' + yen(s.total));
+    grid(); fees(); drawLeft(); if (quiet) { head(); total(); sideLater(); } else touch(); toast('コグニの見積を入れました　¥' + yen(s.total));
   }
-  function cgSide(e) {
-    const c = E.cg, u = cur().v.cg, a = c ? c.a : [], here = u && a.some(x => x.k === u.k), row = (x, i) => `<section class="se cg${u && u.k === x.k ? ' on' : ''}"><header><b>${esc(x.n)}${x.t ? `<small>${esc(x.t.slice(5))}</small>` : ''}</b>${u && u.k === x.k ? '<button type="button" class="bt sm" data-cg="x">外す</button>' : `<button type="button" class="bt sm go" data-cg="${i}">入れる</button>`}</header></section>`;
-    e.innerHTML = `<button type="button" class="bt cgf" data-cg="f">PDFを選ぶ</button>${u && !here ? row(u) : ''}${a.map(row).join('')}${E.id && !c ? '<div class="ld">読み込んでいます…</div>' : !a.length && !u ? '<div class="none">この車のフォルダに、コグニのPDFはまだありません</div>' : ''}`;
+  /** 「コグニ取り込み」: フォルダに1枚だけならすぐ入れる。2枚以上なら一覧から選ぶ */
+  async function cgGo(b) {
+    const me = E, was = cur().v.cg; if (!me.id) return cgPick(); if (cgN(me.cg).length > 1) return cgWin();
+    if (!me.cg || Date.now() - me.cg.at > 5000) { b.disabled = true; b.textContent = '読み込んでいます…'; await cgLook(); b.disabled = false; if (E !== me || me.tab !== 'est') return; cgBtn(); if (document.querySelector('.ov') || cur().v.cg !== was) return; }
+    const c = me.cg, a = cgN(c), f = a[0], u = cur().v.cg; if (c.er && !c.a.length) return toast(c.er, true); if (a.length === 1 && c.r[f.k] && !(u && u.k === f.k)) return cgUse(c.r[f.k], f); cgWin();
   }
+  /** 一覧の窓 */
+  function cgWin() {
+    const me = E, c = me.cg, w = document.createElement('div'); w.className = 'ov'; w.innerHTML = '<div class="wn cgw" role="dialog" aria-modal="true"><h2>コグニ取り込み</h2><div class="l"></div><div class="sv"><button type="button" class="bt" data-cg="f">PDFを選ぶ</button><span></span><button type="button" class="bt" data-cg="q">とじる</button></div></div>';
+    const end = () => { removeEventListener('keydown', key, true); w.remove(); }, key = e => { if (e.key === 'Escape' && !e.isComposing && !document.querySelector('.ov~.ov')) { e.stopPropagation(); end(); } }, live = () => E === me && w.isConnected;
+    const row = (x, on) => { const o = c.r[x.k], s = o && CG.slip(o); return `<section class="se cg${on ? ' on' : ''}"><header><b>${esc(x.n)}${x.t ? `<small>${esc(x.t.slice(5))}</small>` : ''}</b><span class="y">${s && !s.err ? '¥' + yen(s.total) : x.p && o === undefined && !x.er ? '…' : ''}</span><button type="button" class="bt sm${on ? '' : ' go'}" data-cg="${on ? 'x' : esc(x.k)}">${on ? '外す' : '入れる'}</button></header></section>`; };
+    const draw = () => { if (!live()) return; const u = cur().v.cg, a = cgL(c); c.see = c.a.map(x => x.k); cgBtn(); w.querySelector('.l').innerHTML = (u && !a.some(x => x.k === u.k) ? row(u, true) : '') + a.map(x => row(x, u && u.k === x.k)).join('') + (me.cgb ? '<div class="ld">読み込んでいます…</div>' : !a.length && !u ? '<div class="none">この車のフォルダに、コグニのPDFはまだありません</div>' : ''); };
+    const read = async () => { const q = cgL(c).filter(x => c.r[x.k] === undefined && !x.er); await Promise.all([0, 1, 2].map(async () => { for (let f; live() && (f = q.shift());) { try { await cgGet(me, f); } catch (e) { f.er = 1; } draw(); } })); };
+    w.onclick = async e => {
+      if (e.target === w) return end(); const b = e.target.closest('[data-cg]'); if (!b) return; const k = b.dataset.cg; if (k === 'q' || E !== me) return end(); if (k === 'f') { end(); return cgPick(); } if (k === 'x') { cgOff(); return draw(); }
+      const f = c.a.find(x => x.k === k); if (!f) return; b.disabled = true; try { const o = await cgGet(me, f); if (!live()) return; end(); cgUse(o, f); } catch (x) { toast(x.message, true); b.disabled = false; }
+    };
+    addEventListener('keydown', key, true); document.body.append(w); const old = Date.now() - c.at > 5000, p = old && cgLook(); draw(); read(); w.querySelector('.go,.bt').focus(); if (p) p.then(() => { draw(); read(); });
+  }
+  /** コグニから入れた行を外す */
+  function cgOff() { const v = cur().v; store(CGN, [v.cg.k, ...cgNo().filter(x => x !== v.cg.k)].slice(0, 60)); v.lines = v.lines.filter(l => !l.c); v.fees = v.fees.filter(x => !x.c); if (!cgSum(pack(v))) v.disc = v.target = ''; delete v.cg; grid(); fees(); touch(); }
+  function cgPick() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.onchange = () => cgFile(i.files[0]); i.click(); }
   /** 手で選んだPDF・画面に落としたPDF */
   async function cgFile(x) { if (!x || !E || !E.ready) return; if (E.tab === 'work') tab('est'); const me = E; if (cur().v.cars) return; let o; try { o = await CG.open(new Uint8Array(await x.arrayBuffer())); } catch (e) { return toast(e.message, true); } if (E === me) cgUse(o, {k: 'f' + x.size + '.' + x.lastModified, n: x.name.replace(/\.pdf$/i, '')}); }
-  M.addEventListener('click', async e => {
-    const b = E && e.target.closest('[data-cg]'); if (!b) return; const k = b.dataset.cg, v = cur().v;
-    if (k === 'f') { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.onchange = () => cgFile(i.files[0]); return i.click(); }
-    if (k === 'x') { store(CGN, [v.cg.k, ...cgNo().filter(x => x !== v.cg.k)].slice(0, 60)); v.lines = v.lines.filter(l => !l.c); v.fees = v.fees.filter(x => !x.c); if (!cgSum(pack(v))) v.disc = v.target = ''; delete v.cg; grid(); fees(); touch(); return side(); }
-    const f = E.cg.a[k], me = E; if (!f) return; b.disabled = true; try { const o = E.cg.k === f.k ? E.cg.o : await cgLook(f.p); if (E === me) cgUse(o, f); } catch (x) { toast(x.message, true); } b.disabled = false;
-  });
+  M.addEventListener('click', e => { const b = E && e.target.closest('[data-cg]'); if (b) cgGo(b); });
   addEventListener('keydown', () => { cgT.k = Date.now(); }, true); // 書いている途中には入れない
   addEventListener('dragover', e => { if (E && E.ready && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); M.classList.add('drop'); clearTimeout(cgT.d); cgT.d = setTimeout(() => M.classList.remove('drop'), 300); } });
   addEventListener('drop', e => { if (!E || !e.dataTransfer.files.length) return; e.preventDefault(); M.classList.remove('drop'); cgFile([...e.dataTransfer.files].find(x => /\.pdf$/i.test(x.name))); });
