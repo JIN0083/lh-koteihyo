@@ -24,6 +24,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 #bar .logo{align-self:center;font-weight:700;font-size:17px;letter-spacing:.04em;margin-right:18px;white-space:nowrap}#bar .logo b{color:var(--gold)}#bar .logo small{font-size:.75em;letter-spacing:0}@media (max-width:1400px){#bar .logo{font-size:15px;letter-spacing:0;margin-right:8px}#bar .st{margin-right:8px}}@media (max-width:1250px){#bar .bt.gold{padding:7px 9px}#bar .logo{font-size:13px;margin-right:4px}#bar .st{font-size:11px;margin-right:5px}}
 #bar nav{display:flex}#bar nav button{padding:0 18px;color:#c9c2ae;font-weight:700;border-bottom:4px solid transparent;margin-bottom:-2px;white-space:nowrap}#bar nav button:hover{color:#fff}#bar nav button.on{color:#fff;border-color:var(--gold)}
 #bar nav i{font-style:normal;background:#3a3629;border-radius:9px;padding:1px 7px;margin-left:6px;font-size:12px}
+#bar .us{display:flex;align-items:center;gap:6px;margin-left:22px}.ub{display:flex;align-items:center;gap:6px;height:30px;padding:0 13px;border:1px solid #8b8470;border-radius:15px;color:#f3eee0;font-size:13px;font-weight:700;white-space:nowrap}.ub i{font-style:normal;font-size:15px;line-height:1}.ub:hover{border-color:#fff;color:#fff}.ub:active{background:#3a3629}.ub.no{opacity:.42}#rb{padding:0 9px}
 #bar .sp{flex:1}#bar .st{align-self:center;font-size:12px;color:#a8a08a;margin-right:14px;white-space:nowrap}#bar .st.on{color:var(--gold)}#bar .st.ng{color:#ff9d8a;font-weight:700}
 .bt{border:1px solid #b9b09a;background:var(--paper);border-radius:4px;padding:7px 14px;font-weight:700;white-space:nowrap}.bt:hover:not(:disabled){border-color:var(--ink)}
 .bt.go{background:var(--bar);border-color:var(--bar);color:#ffd766}.bt.go:hover:not(:disabled){background:#2b281d}
@@ -179,6 +180,7 @@ table{border-collapse:collapse;width:100%}th{font-size:12.5px;color:var(--sub);t
 @media (max-width:1400px){#bar nav button{padding:0 13px}.ft button{padding:11px 12px 10px;white-space:nowrap}.sh .ab{gap:5px}.sh .ab .bt{padding-left:10px;padding-right:10px}}
 @media (max-width:1250px){#bar nav button{padding:0 9px}.sbd{grid-template-columns:270px 1fr}.rt{grid-column:1/-1;border-top:2px solid var(--navy);height:46vh}.slip{height:auto;min-height:100%}#main{overflow-y:auto}.gd{height:380px;flex:none}.cars{grid-template-columns:320px 1fr}.pay{grid-template-columns:1fr}}
 @media (max-width:820px){.cars aside,#car{min-width:0}#bar{height:auto;flex-wrap:wrap;padding:6px 10px}#bar .logo{margin-right:auto}#bar nav{order:9;width:100%;overflow-x:auto;justify-content:space-between}#bar nav button{padding:9px 3px;font-size:13px}#bar nav i{margin-left:3px;padding:1px 5px}.cars{grid-template-columns:minmax(0,1fr);height:auto}.cars.v aside{display:none}.cars:not(.v) #car{display:none}.sbd{grid-template-columns:minmax(0,1fr)}.hd{flex-wrap:wrap}.ex .g{grid-template-columns:minmax(0,1fr)}.bm{grid-template-columns:minmax(0,1fr)}.sh{flex-wrap:wrap}.card{overflow-x:auto}}
+.hot{animation:hot 1.8s ease-out}@keyframes hot{0%,35%{box-shadow:0 0 0 3px #e8b62f;background-color:#fff1b8}100%{box-shadow:0 0 0 3px #e8b62f00}}.lf #svb{grid-column:1/-1;margin:1px 0 3px;padding:6px 14px}
 </style>
 </head>
 <body>
@@ -187,6 +189,7 @@ table{border-collapse:collapse;width:100%}th{font-size:12.5px;color:var(--sub);t
 <div id="ts" role="status"></div>
 <script src="invoice.js"></script>
 <script src="kit.js"></script>
+<script src="undo.js"></script>
 <script src="grid.js"></script>
 <script src="price.js"></script>
 <script src="ledger.js"></script>

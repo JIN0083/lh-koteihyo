@@ -8,6 +8,7 @@ window.LHLedger = function (X) {
     car: {t: '車両台帳', one: '車', u: '台', fn: 'deskCar', key: 'no', need: '登録番号を入れてください', src: () => X.cars().filter(c => c.row).sort((a, b) => a.row - b.row), C: [['no', '登録番号'], ['m', '車名'], ['c', 'お客様'], ['mk', 'メーカー'], ['fr', '初度登録'], ['sk', '車検満了日', 'd'], ['st', '車検の案内', () => D().carst], ['km', '走行距離', 'n'], ['ty', '型式'], ['ts', '指定番号'], ['rb', '類別'], ['wt', '重量kg', 'n'], ['gw', '総重量kg', 'n'], ['eco', '重量税区分', () => ['', ...X.eku]], ['vin', '車台番号'], ['x', 'メモ']]}};
   Object.values(V).forEach(v => { v.F = v.C.filter(c => c[2] !== '=').map(c => c[0]); v.ty = {}; v.C.forEach(c => v.ty[c[0]] = c[2]); v.rows = []; });
   const G = {v: 'cli', q: '', s: null, all: false}, nums = x => S(x).normalize('NFKC').replace(/[,\s]|km|kg/gi, ''); let pend = {}, fly = null, tm = 0, flash = '';
+  const H = window.LHUndo(X.ub), wait = () => { X.toast('保存しているところです', true); return null; }; // 1つ前に戻す
   const cur = () => V[G.v], rowOf = id => { for (const k in V) { const o = V[k].rows.find(r => r.id === id); if (o) return [V[k], o]; } return []; };
 
   // ===== シートの中身と合わせる =====
@@ -26,7 +27,7 @@ window.LHLedger = function (X) {
     D().jobs.forEach(j => { const o = at(j.c); if (!o) return; const p = X.tail(j.n); if (p !== null) o.P.add(p); o.n++; if (j.u) { if (!o.d0 || j.u < o.d0) o.d0 = j.u; if (j.u > o.d1) o.d1 = j.u; } if (X.billed(j)) { o.y += j.y || 0; o.due += X.rest(j); } });
     V.car.src().forEach(c => { const o = at(c.c); if (!o) return; const p = X.tail(c.no); if (p !== null) o.P.add(p); if (c.sk && (!o.sk || c.sk < o.sk)) o.sk = c.sk; }); Object.values(T).forEach(o => { o.cars = o.P.size; delete o.P; }); return T;
   }
-  const kick = ms => { clearTimeout(tm); tm = setTimeout(flush, ms); }, put = (o, k, v) => { if (S(o[k]) === v) return; o[k] = v; (pend[o.id] = pend[o.id] || {})[k] = v; if (o.b || o.done) kick(350); };
+  const kick = ms => { clearTimeout(tm); tm = setTimeout(flush, ms); }, put = (o, k, v, quiet) => { if (S(o[k]) === v) return; if (!quiet) H.add(edit(o, k, S(o[k])), o.id + k); o[k] = v; (pend[o.id] = pend[o.id] || {})[k] = v; if (o.b || o.done) kick(350); };
   async function flush() {
     if (fly) return; const id = Object.keys(pend).find(i => { const [v, o] = rowOf(i); if (!o) { delete pend[i]; return false; } return (o.b || o.done) && S(o[v.key]).trim(); }); if (!id) return; const [v, o] = rowOf(id), was = pend[id], send = {}; v.F.forEach(k => send[k] = S(o[k])); fly = {[id]: was}; delete pend[id]; if (!o.b) o.sent = 1;
     try { const r = await X.api(v.fn, [o.b ? o.b.row : 0, o.b ? o.b.was : '', send]); if (o.b) o.b.was = send[v.key].trim(); fly = null; X.off(false); X.apply(r); paint(true); if (r.n) X.toast('案件と車両台帳の名前も合わせました（' + r.n + '件）'); if (Object.keys(pend).length) kick(30); }
@@ -34,6 +35,16 @@ window.LHLedger = function (X) {
       fly = null; if (/未申請|未承認|合言葉/.test(e.message)) return X.login(e.message); delete o.sent; if (/通信/.test(e.message)) { pend[id] = {...was, ...pend[id], again: 1}; X.off(true); return kick(8000); }
       if (!o.b && was.again && /もう台帳/.test(e.message)) { o.sent = 1; return X.load(); } X.toast(e.message, true); if (!o.b) delete o.done; if (/変更されました/.test(e.message)) X.load(); sync(); paint(); // 断られたら、シートの内容に戻す
     }
+  }
+
+  // ===== 1つ前に戻す =====
+  const edit = (o, k, v) => Object.assign(() => { const [w] = rowOf(o.id), was = S(o[k]); if (!w || was === v) return; put(o, k, v, true); see(w, o, k); return edit(o, k, was); }, {of: o});
+  /** 足した行を消す・消した行を足す（シートでは、いちばん下に入る） */
+  const added = (v, o) => async () => { if (!v.rows.includes(o)) return; if (!o.b || (fly && fly[o.id])) return wait(); delete pend[o.id]; if (!await X.put('deskDrop', [v === V.cli ? 'cli' : 'car', o.b.row, o.b.was], '消しました')) return false; paint(); return dropped(v, o); };
+  const dropped = (v, o) => () => { delete o.b; delete o.sent; o.done = 1; v.rows = [o].concat(v.rows.filter(x => x !== o)); pend[o.id] = {}; kick(30); see(v, o, v.key); return added(v, o); };
+  function see(v, o, k) {
+    const b = $('lb'); if (!b) return; const a = document.activeElement; if (b.contains(a)) a.blur(); if (cur() !== v) { G.v = v === V.cli ? 'cli' : 'car'; G.s = null; } let i = list(v).indexOf(o); if (i < 0) { G.q = $('lq').value = ''; i = list(v).indexOf(o); } if (i >= MAX) G.all = true; paint();
+    setTimeout(() => X.hot($('lb') && $('lb').querySelector(`[data-lr="${o.id}"] [data-lf="${k}"]`)), 150); // 欄から出たあとの描き直しが済んでから
   }
 
   // ===== 描く =====
@@ -89,7 +100,7 @@ window.LHLedger = function (X) {
   /** 新しい行は、欄から出たときに名前（登録番号）があれば送る。何も書いていなければ消す */
   function out(e) {
     const o = rowAt(e.target), v = cur(), to = e.relatedTarget; if (o && !o.b && !o.sent && rowAt(to) !== o) setTimeout(() => {
-      if (rowAt(document.activeElement) === o) return; if (S(o[v.key]).trim()) { o.done = 1; flash = o.id; pend[o.id] = pend[o.id] || {}; kick(30); } else if (v.F.every(k => typeof v.ty[k] === 'function' || S(o[k]) === '')) { v.rows = v.rows.filter(x => x !== o); delete pend[o.id]; } else X.toast(v.need, true); }, 60);
+      if (rowAt(document.activeElement) === o) return; if (S(o[v.key]).trim()) { if (!o.done) { H.cut(o); H.add(added(v, o)); } o.done = 1; flash = o.id; pend[o.id] = pend[o.id] || {}; kick(30); } else if (v.F.every(k => typeof v.ty[k] === 'function' || S(o[k]) === '')) { v.rows = v.rows.filter(x => x !== o); delete pend[o.id]; } else X.toast(v.need, true); }, 60);
     later();
   }
   async function click(e) {
@@ -102,8 +113,8 @@ window.LHLedger = function (X) {
     if (a === 'del') {
       if (!o.b && !o.sent) { v.rows = v.rows.filter(x => x !== o); delete pend[o.id]; return paint(); } if (!o.b || (fly && fly[o.id])) return X.toast('保存しているところです', true);
       if (v === V.cli && (o.n || V.car.rows.some(c => nk(c.c) === nk(o.c)))) return X.toast(o.n ? '案件があるお客様は消せません' : '車両台帳に車があるお客様は消せません', true);
-      if (!await X.ask(`「${o[v.key]}${v === V.car && o.m ? '　' + o.m : ''}」を${v.t}から消しますか？`, [['もどる', null], ['消す', 1, 'red']])) return; delete pend[o.id]; b.disabled = true; if (await X.put('deskDrop', [G.v, o.b.row, o.b.was], '消しました')) paint(); else b.disabled = false;
+      if (!await X.ask(`「${o[v.key]}${v === V.car && o.m ? '　' + o.m : ''}」を${v.t}から消しますか？`, [['もどる', null], ['消す', 1, 'red']])) return; delete pend[o.id]; b.disabled = true; if (await X.put('deskDrop', [G.v, o.b.row, o.b.was], '消しました')) { H.add(dropped(v, o)); paint(); } else b.disabled = false;
     }
   }
-  return {draw, again: () => { sync(); if ($('lz')) paint(); }, wait: () => !!(fly || Object.keys(pend).length || Object.values(V).some(v => v.rows.some(o => !o.b && S(o[v.key]).trim())))};
+  return {draw, hist: H, again: () => { sync(); if ($('lz')) paint(); }, wait: () => !!(fly || Object.keys(pend).length || Object.values(V).some(v => v.rows.some(o => !o.b && S(o[v.key]).trim())))};
 };
