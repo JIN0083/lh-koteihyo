@@ -32,7 +32,7 @@
     SG.a = a; SG.i = -1; SG.inp = inp; e.innerHTML = a.map((x, i) => `<button type="button" data-i="${i}" tabindex="-1">${x[0]}</button>`).join('');
     const r = inp.getBoundingClientRect(); e.style.width = Math.max(r.width, 330) + 'px'; e.style.left = Math.min(r.left, innerWidth - Math.max(r.width, 330) - 8) + 'px'; const h = Math.min(e.scrollHeight, 310), up = r.bottom + h > innerHeight - 6 && r.top > h; e.style.top = (up ? r.top - h - 2 : r.bottom + 1) + 'px'; e.scrollTop = 0;
   }
-  const take = i => { const f = SG.a[i] && SG.a[i][1]; sug(null); if (f) f(); };
+  const take = i => { const f = SG.a[i] && SG.a[i][1], k = keyOf(SG.inp); sug(null); if (!f) return; ik = k; f(); ik = ''; const d = E && E.ready && cur(); if (d) d.uk = ''; }; // 候補を選んだら、書いた文字と合わせて1つ分
   addEventListener('keydown', e => {
     if (!SG.a.length || e.isComposing || e.keyCode === 229) return; const L = $('sg').children, mv = d => { SG.i = (SG.i + d + L.length + (SG.i < 0 && d < 0 ? 1 : 0)) % L.length; [...L].forEach((x, i) => x.classList.toggle('on', i === SG.i)); L[SG.i].scrollIntoView({block: 'nearest'}); };
     if (e.key === 'ArrowDown') { mv(1); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'ArrowUp' && SG.i >= 0) { mv(-1); e.preventDefault(); e.stopPropagation(); }
@@ -78,7 +78,7 @@
     ['jobs', 'cars', 'clients', 'pay', 'price', 'docs', 'ph', 'why'].forEach(k => { if (r[k] && JSON.stringify(r[k]) !== JSON.stringify(D[k])) { D[k] = r[k]; ch = 1; } }); if (/F/.test(r.ch)) Pic.fresh(); if (!ch) return;
     index(); T1.again(); if (r.price) T2.again(); T3.again(); keep(); bar(); show(); Why.again();
   }
-  addEventListener('focusin', e => { if (e.target.matches('input,textarea,select')) e.target._v = e.target.value; }); M.addEventListener('change', e => { e.target._v = e.target.value; });
+  addEventListener('focusin', e => { if (e.target.matches('input,textarea,select')) e.target._v = e.target.value; }); M.addEventListener('change', e => { e.target._w = e.target._v; e.target._v = e.target.value; }); // _v: 決まった値（書いている途中なら、書く前の値）。_w: その1つ前
   ['keydown', 'pointerdown', 'wheel'].forEach(k => addEventListener(k, () => { touchAt = Date.now(); if (k === 'pointerdown') down = true; }, {capture: true, passive: true})); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, () => { down = false; }, true)); addEventListener('blur', e => { if (e.target === window) down = false; });
   const picking = a => { try { return a.matches(':open'); } catch (e) { return false; } }; // 選ぶ窓を開いているところ
   /** 描き直す。ボタンを押している途中や、書いている途中なら、手が離れてから。欄を選んだままのときは、選び直しておく */
@@ -129,16 +129,87 @@
   const NAV = [['grid', '管理表'], ['', '車・お客様'], ['list', '台帳'], ['price', '料金表'], ['pay', '入金'], ['sales', '売上'], ['due', '車検の案内']];
   function bar() {
     const h = location.hash.slice(1).split('/')[0], n = D ? D.jobs.filter(j => IS.due(j) && j.y > 0).length : 0;
-    $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>`; state();
+    $('bar').innerHTML = `<div class="logo"><small>（株）</small><b>ライヴヘリテージ</b>管理システム</div><nav>${NAV.map(a => `<button type="button" data-nav="${a[0]}" class="${h === a[0] || (!a[0] && /^(slip|new)$/.test(h)) ? 'on' : ''}">${a[1]}${a[0] === 'pay' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</nav><span class="us"><button type="button" class="ub" id="ub" title="Ctrl+Z"><i>↩</i>1つ前に戻す</button><button type="button" class="ub" id="rb" title="Ctrl+Y" aria-label="やり直す" hidden><i>↪</i></button></span><span class="sp"></span><span class="st" id="st"></span><button type="button" class="bt gold" style="align-self:center" data-nav="new/est">＋ 新しい見積書</button>`; state();
   }
-  function state() { const e = $('st'); if (!e) return; e.className = 'st' + (off ? ' ng' : busy || loading ? ' on' : ''); e.textContent = off ? '保存できていません' : busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
-  $('bar').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };
+  function state() { const e = $('st'); if (!e) return; ubtn(); e.className = 'st' + (off ? ' ng' : busy || loading ? ' on' : ''); e.textContent = off ? '保存できていません' : busy ? '保存中…' : loading ? '更新中…' : D ? D.at + ' 更新' : ''; }
+  $('bar').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) return go(b.dataset.nav); if (e.target.closest('#ub')) undo(); else if (e.target.closest('#rb')) undo(true); };
+  $('bar').onmousedown = e => { if (e.target.closest('.ub')) e.preventDefault(); }; // 書いている欄から離れないように
+
+  // ===== 1つ前に戻す =====
+  // 画面ごとに別々に覚える。管理表・料金表・台帳は、それぞれのファイルの hist。伝票は、見積書と請求書で別々（d.hs）
+  const J = JSON.stringify, Undo = () => window.LHUndo(() => ubtn()), HS = {'': Undo(), pay: Undo(), due: Undo()}, page = () => location.hash.slice(1).split('/')[0], SEEK = /^(q|gxq|zq|lq|sq|nm)$/;
+  let lost = null, ik = ''; // lost: 「保存しない」で閉じた伝票（すぐあとなら戻せる）。ik: いま書いている欄
+  const hist = () => { const h = page(); return !D ? null : E ? (!E.ready ? null : E.tab === 'work' ? E.hw : (cur() || {}).hs || null) : h === 'grid' ? T1.hist : h === 'price' ? T2.hist : h === 'list' ? T3.hist : HS[h] || null; };
+  const keyOf = t => !t || !t.dataset ? '' : t.dataset.v ? 'v' + t.dataset.v : t.dataset.l ? 'l' + t.dataset.r + t.dataset.l : t.dataset.x ? 'x' + t.dataset.r + t.dataset.x : '';
+  /** 書いている途中で、まだ決まっていない欄（伝票の中は1字ずつ覚えているので、のぞく） */
+  const half = () => { const a = document.activeElement; return a && M.contains(a) && a.matches('input:not([type=checkbox]),textarea') && a.id !== 'gxe' && !SEEK.test(a.id) && !(E && keyOf(a)) && a._v !== undefined && a.value !== a._v ? a : null; };
+  function ubtn() { const b = $('ub'), r = $('rb'); if (!b) return; const h = hist(), n = !!(h && h.n()); if (lost && lost.n === null && h && !E) lost.n = h.n(); b.classList.toggle('no', !(n || lost || half())); b.setAttribute('aria-disabled', b.classList.contains('no')); r.hidden = !(h && h.r()); }
+  async function undo(re) {
+    if (!D) return; const h = hist(), a = half(); sug(null); if (re) { if (h) await h.fwd(); return ubtn(); }
+    if (a) { a.value = a._v; a.dispatchEvent(new Event('input', {bubbles: true})); const f = a.closest('form[data-form]'); if (f) dirtyF(f); return ubtn(); }
+    if (lost && (!h || h.n() <= (lost.n || 0))) { const l = lost; lost = null; E = l.e; hash = l.h; history.pushState(null, '', '#' + hash); bar(); render(); return keepBuf(); } // 保存しないで閉じた伝票を、書きかけのまま開き直す
+    if (!h || !h.n()) return toast('戻せるものはありません'); await h.back(); ubtn();
+  }
+  addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.defaultPrevented || !D || document.querySelector('.ov')) return; const k = e.key.toLowerCase(), re = k === 'y' || (k === 'z' && e.shiftKey), a = document.activeElement; if (k !== 'z' && !re) return;
+    if (a && (half() || (SEEK.test(a.id) && a.value) || (a.id === 'gxe' && T1.hist.typing()))) return; e.preventDefault(); if (!e.repeat) undo(re); // 書いている途中の文字は、ブラウザーの取り消しにまかせる
+  });
+  M.addEventListener('input', e => { ik = keyOf(e.target); }, true); addEventListener('input', () => { ik = ''; ubtn(); }); addEventListener('focusin', e => { const d = E && E.ready && cur(); if (d && keyOf(e.target) !== d.uk) d.uk = ''; ubtn(); }); addEventListener('focusout', () => setTimeout(ubtn));
+  /** 戻したところを光らせる */
+  function hot(e) { if (!e) return; e.classList.remove('hot'); void e.offsetWidth; e.classList.add('hot'); e.scrollIntoView({block: 'nearest'}); setTimeout(() => e.classList.remove('hot'), 1800); }
+
+  // --- 伝票 ---
+  /** 伝票の1枚を覚え始める。hs: 戻すもの、s: いまの中身、s0: 保存してある中身、uk: 続けて書いている欄 */
+  const ini = d => { if (d && !d.hs) { d.hs = Undo(); d.s = J(d.v); d.s0 = d.rev === d.done ? d.s : ''; d.uk = ''; d.ut = 0; d.kd = E.kind; } };
+  /** 書き換えたあと: 前の中身を覚える。同じ欄に続けて書いている間は、まとめて1つ（長い文は、4秒休んだら次の1つ） */
+  function note(d) {
+    if (!d.hs) return; const now = J(d.v), was = d.s, kd = d.kd, t = Date.now(), more = ik && d.uk === ik && (ik !== 'vnote' || t - d.ut < 4000); d.kd = E.kind; if (now === was) return; d.s = now; d.uk = ik; d.ut = t; if (more) d.hs.more(); else d.hs.add(() => turn(d, was, kd));
+  }
+  function turn(d, was, kd) {
+    const now = d.s, k0 = E.kind, a = d.v, b = JSON.parse(was), f = document.activeElement, cgk = a.cg && (!b.cg || b.cg.k !== a.cg.k) ? a.cg.k : ''; if (now === was) return; if (f && M.contains(f)) f.blur();
+    if (cgk) store(CGN, [cgk, ...cgNo().filter(x => x !== cgk)].slice(0, 60)); d.v = b; d.s = was; d.uk = ''; if (!E.id) E.kind = d.kd = kd; d.rev++; if (was === d.s0 && !E.saving) d.done = d.rev; // 自動で入ったコグニを戻したら、もう自動では入れない
+    E.tax = legal(); drawLeft(); grid(); fees(); head(); total(); sideLater(); keepBuf(); const e = changed(a, b); e.forEach(hot); if (e.length === 1 && e[0].focus && e[0].matches('input,textarea,select')) e[0].focus({preventScroll: true}); return () => turn(d, now, k0);
+  }
+  /** 変わったところの欄 */
+  function changed(a, b) {
+    const q = s => M.querySelector(s), e = VF.filter(k => S(a[k]) !== S(b[k])).map(k => q(`[data-v="${k}"]`));
+    [['lines', LN, 'l'], ['fees', ['n', 't', 'v'], 'x']].forEach(([w, K, t]) => { const x = a[w], y = b[w], n = Math.min(x.length, y.length); let i = 0, j = 0; while (i < n && J(x[i]) === J(y[i])) i++; while (j < n - i && J(x[x.length - 1 - j]) === J(y[y.length - 1 - j])) j++; const m = Math.max(y.length - i - j, x.length - i - j ? 1 : 0); for (let r = i; r < i + m; r++) { const ks = K.filter(k => S((x[r] || {})[k]) !== S((y[r] || {})[k])), c = q(`[data-r="${r}"][data-${t}="${m === 1 && ks.length ? ks[0] : 'n'}"]`); if (c) e.push(m === 1 && ks.length === 1 ? c : c.parentNode); } });
+    return e.filter(Boolean);
+  }
+  /** 伝票の画面の、担当・区分・予定・メモ（管理表の案件に入る。番号がまだ無い伝票では、この画面が覚えておく） */
+  const eGet = k => { const j = job(); return j ? (k === 'g' ? j.g.slice() : S(j[k])) : k === 'g' ? (E.kind ? [E.kind] : []) : S(E[k]); };
+  function eSet(k, x) { const j = job(), was = eGet(k); if (J(was) === J(x)) return was; if (j) { j[k] = x; put('deskSet', [j.id, {[k]: x}]); } else if (k === 'g') { E.kind = x[0] || ''; if (cur()) cur().kd = E.kind; } else E[k] = x; if (E.tab === 'work' || (E.tab === 'est' && k === 't')) sideLater(); return was; }
+  const eTurn = (k, x) => () => { const was = eSet(k, x); if (J(was) === J(x)) return; if (E.tab === 'work') drawSlip(); else drawLeft(); hot(M.querySelector(`[data-e="${k}"]`)); return eTurn(k, was); };
+  function eLog(k, was) { const d = cur(); if (E.tab !== 'work' && d) d.uk = ''; const h = hist(); if (h) h.add(eTurn(k, was), k === 'g' ? '' : 'e' + k); }
+
+  // --- 車・お客様、入金、車検の案内 ---
+  const here = k => !E && page() === k, redraw = () => { if (!E && !typing()) render(); };
+  /** 車のページで、その案件を開いて見せる */
+  function seeJob(id, k) { if (!here('') || !carOf[id]) return; const a = document.activeElement; if (a && M.contains(a) && a.id !== 'q') a.blur(); U.car = carOf[id].key; U.job = id; U.tab = 'his'; drawCars(); if (k) hot(M.querySelector(`[data-j="${k}"]`)); }
+  const jobBack = (id, o) => () => { const j = byJob[id], was = {}; if (!j) return; Object.keys(o).forEach(k => was[k] = k === 'g' ? (j.g || []).slice() : S(j[k])); if (J(was) === J(o)) return; Object.assign(j, o); setJob(j, o).then(redraw); seeJob(id, Object.keys(o)[0]); return jobBack(id, was); };
+  /** 進み具合・請求なし: 管理表の表と同じ形で戻す */
+  const gridBack = e => async () => { const r = await T1.turn(e), o = r && (r.h[0] || r.kill[0]); if (!r) return r; if (o) seeJob(o.id); return gridBack(r); };
+  const askGone = (id, m) => async () => { if (!byJob[id]) return; if (!await ask(`${id}　${m} の受付を取り消しますか？`, [['もどる', null], ['取り消す', 1, 'go']])) return null; await chain2; if (!await put('deskGone', [id], id + ' を取り消しました')) return false; redraw(); return askBack(id, m); };
+  const askBack = (id, m) => async () => { const r = await put('deskBack', [id], id + ' を戻しました'); if (!r) return false; if (r.back !== id) toast(id + ' は使われていたので、' + r.back + ' で戻しました'); if (here('')) seeJob(r.back); else redraw(); return askGone(r.back, m); };
+  const vals = (c, L) => { const o = {}; L.forEach(a => o[a[0]] = S(c[a[0]])); o.c = who(c.c); return o; }, diffO = (a, b) => { const o = {}; Object.keys(b).forEach(k => { if (S(a[k]) !== S(b[k])) o[k] = S(a[k]); }); return o; };
+  /** 車両台帳の1台: o の欄だけ前の値にする */
+  const carBack = (no, o) => () => { const c = cars.find(x => x.row && nk(x.no) === nk(no)); if (!c) return; const now = vals(c, CARF), to = {...now, ...o}, was = diffO(now, o); if (!Object.keys(was).length) return; const n0 = c.no; Object.assign(c, o); put('deskCar', [c.row, n0, to], here('due') ? '' : '元に戻しました').then(r => { if (!r) index(); if (!E && (here('due') || here(''))) render(); }); if (here('')) { U.car = c.key; U.tab = 'car'; drawCars(); Object.keys(o).forEach(k => hot($('f_' + k))); } else if (here('due')) { drawDue(); hot(M.querySelector(`[data-sta="${c.key}"]`)); } return carBack(to.no, was); };
+  const cliBack = (nm, o) => async () => { const l = cli(nm); if (!l) return; const now = vals(l, CLIF), to = {...now, ...o}, was = diffO(now, o); if (!Object.keys(was).length) return; if (!await put('deskCli', [l.row, l.c, to], '元に戻しました')) return false; const c = here('') && cars.find(x => nk(x.c) === nk(to.c)); if (c) { if (nk((theCar() || {}).c) !== nk(to.c)) U.car = c.key; U.tab = 'cli'; drawCars(); Object.keys(o).forEach(k => hot($('f_' + k))); } return cliBack(to.c, was); };
+  /** 足した車・お客様を消す。new: そのとき台帳に増えたお客様の名前 */
+  const madeBack = (k, o, nw) => async () => { const c = k === 'car' ? cars.find(x => x.row && nk(x.no) === nk(o.no)) : cli(o.c); if (!c) return; if (k === 'car' && c.jobs.length && !await ask(`${c.no} を車両台帳から消しますか？`, [['もどる', null], ['消す', 1, 'go']])) return null; if (!await put('deskDrop', [k, c.row, k === 'car' ? c.no : c.c], '消しました')) return false; const l = nw && cli(nw); if (l && !cars.some(x => nk(x.c) === nk(nw)) && !D.jobs.some(j => nk(j.c) === nk(nw))) await put('deskDrop', ['cli', l.row, l.c]); if (here('')) { if (k === 'car') U.car = U.job = ''; drawCars(); } return () => madeAgain(k, o, nw); };
+  const madeAgain = async (k, o, nw) => { if (!await put(k === 'car' ? 'deskCar' : 'deskCli', [0, '', o], '戻しました')) return false; const c = k === 'car' && cars.find(x => x.row && nk(x.no) === nk(o.no)); if (here('')) { if (c) { U.car = c.key; U.tab = 'car'; U.chip = 'all'; } drawCars(); } return madeBack(k, o, nw); };
+  /** 台帳の用紙（まだ保存していない欄） */
+  const fldBack = (f, k, v) => Object.assign(() => { const t = f.querySelector(`[data-f="${k}"]`), was = t.value; if (was === v) return; t.value = t._v = v; dirtyF(f); hot(t); return fldBack(f, k, was); }, {of: f, live: () => f.isConnected});
+  function dirtyF(f) { const y = [...f.querySelectorAll('[data-f]')].some(t => t.matches('select') ? t.selectedIndex !== Math.max(0, [...t.options].findIndex(o => o.defaultSelected)) : t.value !== t.defaultValue); f.classList.toggle('dirty', y); f.querySelector('.go').disabled = !y; }
+  /** 入金: 記録を取り消す（書いた中身は用紙に戻す）・もう一度記録する */
+  const payOff = L => async () => { const a = L.filter(p => D.pay.some(x => x.key === p.key)); if (!a.length) return; for (const p of a) if (!await put('deskUnpay', [p.key])) return false; toast('入金の記録を取り消しました'); P.sel = {}; a.forEach(p => { if (byJob[p.id]) P.sel[p.id] = S(p.y); P.d = p.d; P.k = p.k; P.x = p.x; }); if (here('pay')) drawPay(); return payOn(a); };
+  const payOn = L => async () => { if (!await put('deskPay', [L.map(p => ({id: p.id, d: p.d, k: p.k, y: p.y, x: p.x, key: p.key}))], '入金の記録を戻しました')) return false; L.forEach(p => delete P.sel[p.id]); if (!Object.keys(P.sel).length) P.x = ''; if (here('pay')) { drawPay(); hot((M.querySelector(`[data-un="${L[0].key}"]`) || M).closest('tr')); } return payOff(L); };
 
   // ===== 画面の行き来 =====
   let E = null, hash = null, skip = false, from = ''; // E: 書いている伝票
   const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
   async function route() {
-    if (skip) { skip = false; return; } const h = decodeURIComponent(location.hash.slice(1)), a = h.split('/');
+    if (skip) { skip = false; return; } lost = null; const h = decodeURIComponent(location.hash.slice(1)), a = h.split('/');
     if (E && !(a[0] === 'slip' && a[1] === E.id)) { if (!await leave()) { skip = true; location.hash = hash; return; } E = null; }
     hash = h; sug(null); if (plus && h !== 'slip/' + plus.id + '/est') plus = null; if (!/^(slip|new)$/.test(a[0])) from = h; if (a[0] === 'slip' && (!E || E.id !== a[1])) open_(a[1], a[2] || 'est'); else if (a[0] === 'new') open_('', a[1] || 'est', a[2]); else if (a[0] === 'slip' && a[2] && E.tab !== a[2]) tab(a[2]);
     if (D) { bar(); render(); }
@@ -211,33 +282,34 @@
     if (E) return; const q = s => e.target.closest(s); let b;
     if (b = q('[data-chip]')) { U.chip = b.dataset.chip; U.q = ''; $('q').value = ''; U.car = U.job = ''; drawCars(); $('list').scrollTop = 0; return; }
     if (b = q('.rw')) return pick(b); if (b = q('[data-tab]')) { U.tab = b.dataset.tab; return drawCar(); } if (b = q('[data-to]')) { U.car = b.dataset.to; U.job = ''; U.tab = 'his'; drawList(); return drawCar(); }
-    if (b = q('[data-nb]')) { const r = b.closest('tr'); return T1.nobill(r.dataset.job || U.job).then(ok => { if (ok && !E && $('car')) drawCars(); }); }
+    if (b = q('[data-nb]')) { const r = b.closest('tr'), st = []; return T1.nobill(r.dataset.job || U.job, st).then(ok => { if (st[0]) HS[''].add(gridBack(st[0])); if (ok && !E && $('car')) drawCars(); }); }
     if (b = q('[data-go]')) { const id = b.closest('tr').dataset.job; return go(b.dataset.go === 'pay' ? 'pay/' + id : 'slip/' + id + '/' + b.dataset.go); }
-    if (b = q('[data-st]')) return step(byJob[U.job], b.dataset.st); if (b = q('.tg[data-j] button')) { const j = byJob[U.job], x = b.textContent, g = D.kinds.filter(k => (j.g.includes(k)) !== (k === x)); j.g = g; b.classList.toggle('on'); rowSync(j); return setJob(j, {g}); }
-    if (b = q('[data-c]')) { const c = theCar(), u = store(BUF); if (b.dataset.c === 'bufx') { store(BUF, null); return drawCars(); } if (b.dataset.c === 'bufo') return go(u.id ? 'slip/' + u.id + '/' + u.tab : 'new/' + u.tab + (u.car ? '/' + u.car : '')); if (b.dataset.c === 'newcar') { U.car = 'new'; U.job = ''; drawList(); drawCar(); document.querySelector('.cars').classList.add('v'); return $('f_no').focus(); } if (b.dataset.c === 'add') return recept(c); if (b.dataset.c === 'est') return newEst(c); }
+    if (b = q('[data-st]')) return step(byJob[U.job], b.dataset.st); if (b = q('.tg[data-j] button')) { const j = byJob[U.job], x = b.textContent, g = D.kinds.filter(k => (j.g.includes(k)) !== (k === x)); HS[''].add(jobBack(j.id, {g: j.g.slice()})); j.g = g; b.classList.toggle('on'); rowSync(j); return setJob(j, {g}); }
+    if (b = q('[data-c]')) { const c = theCar(), u = store(BUF); if (b.dataset.c === 'bufx') { const sw = v => () => { const w = store(BUF); if (v && w) return; store(BUF, v); drawCars(); hot(M.querySelector('.bf')); return sw(w); }; HS[''].add(sw(u)); store(BUF, null); return drawCars(); } if (b.dataset.c === 'bufo') return go(u.id ? 'slip/' + u.id + '/' + u.tab : 'new/' + u.tab + (u.car ? '/' + u.car : '')); if (b.dataset.c === 'newcar') { U.car = 'new'; U.job = ''; drawList(); drawCar(); document.querySelector('.cars').classList.add('v'); return $('f_no').focus(); } if (b.dataset.c === 'add') return recept(c); if (b.dataset.c === 'est') return newEst(c); }
     if (b = q('tr.jb[data-job]')) { U.job = U.job === b.dataset.job ? '' : b.dataset.job; return drawCar(); }
   });
   M.addEventListener('change', e => {
-    if (E) return; const t = e.target; if (t.dataset.j && t.dataset.j !== 'g') { const j = byJob[U.job]; if (j) { j[t.dataset.j] = t.value; rowSync(j); setJob(j, {[t.dataset.j]: t.value}); } }
+    if (E) return; const t = e.target; if (t.dataset.j && t.dataset.j !== 'g') { const j = byJob[U.job], k = t.dataset.j; if (j) { if (S(j[k]) !== t.value) HS[''].add(jobBack(j.id, {[k]: S(j[k])}), j.id + k); j[k] = t.value; rowSync(j); setJob(j, {[k]: t.value}); } }
+    const f = t.dataset.f && t.closest('form[data-form]'), was = t._w === undefined ? t.defaultValue : t._w; if (f && was !== undefined && was !== t.value) HS[''].add(fldBack(f, t.dataset.f, was), f.dataset.form + t.dataset.f);
   });
   M.addEventListener('input', e => {
-    if (E) return; const t = e.target, f = t.closest('form[data-form]'); if (!f) return; f.classList.add('dirty'); f.querySelector('.go').disabled = false;
-    if (t.id === 'f_c' && f.dataset.form === 'car') cliSug(t, c => { t.value = who(c.c); });
+    if (E) return; const t = e.target, f = t.closest('form[data-form]'); if (!f) return; dirtyF(f);
+    if (t.id === 'f_c' && f.dataset.form === 'car') cliSug(t, c => { t.value = who(c.c); t.dispatchEvent(new Event('change', {bubbles: true})); dirtyF(f); });
   });
   const setJob = (j, o) => put('deskSet', [j.id, o]);
   M.addEventListener('submit', async e => {
-    const f = e.target; if (!f.dataset.form) return; e.preventDefault(); const c = theCar(), o = {}; f.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.classList.contains('n') ? S(i.value).replace(/,/g, '').trim() : i.value.trim()); const b = f.querySelector('.go'); b.disabled = true; let r;
+    const f = e.target; if (!f.dataset.form) return; e.preventDefault(); const c = theCar(), o = {}; f.querySelectorAll('[data-f]').forEach(i => o[i.dataset.f] = i.classList.contains('n') ? S(i.value).replace(/,/g, '').trim() : i.value.trim()); const b = f.querySelector('.go'); b.disabled = true; let r; const l0 = cli(c.c), was = f.dataset.form === 'car' ? (c.row ? diffO(vals(c, CARF), o) : null) : l0 ? diffO(vals(l0, CLIF), o) : null, nw = o.c && !cli(o.c) ? o.c : '';
     if (f.dataset.form === 'car') r = await put('deskCar', [c.row, c.row ? c.no : '', o], '保存しました'); else { const l = cli(c.c); r = await put('deskCli', [l ? l.row : 0, l ? l.c : '', o], '保存しました'); }
-    if (!r) { b.disabled = false; return; } f.classList.remove('dirty'); const h = f.dataset.form === 'car' ? cars.find(x => x.row && nk(x.no) === nk(o.no)) : c; if (h) U.car = h.key; if (c.key === 'new') { U.q = $('q').value = ''; U.chip = 'all'; U.job = ''; } drawCars();
+    if (!r) { b.disabled = false; return; } f.classList.remove('dirty'); HS[''].cut(f); if (!was) HS[''].add(madeBack(f.dataset.form, o, f.dataset.form === 'car' ? nw : '')); else if (Object.keys(was).length) HS[''].add(f.dataset.form === 'car' ? carBack(o.no, was) : cliBack(o.c, was)); const h = f.dataset.form === 'car' ? cars.find(x => x.row && nk(x.no) === nk(o.no)) : c; if (h) U.car = h.key; if (c.key === 'new') { U.q = $('q').value = ''; U.chip = 'all'; U.job = ''; } drawCars();
   });
   async function step(j, s) {
     const i = ST(s), last = j.k.lastIndexOf('1'); let m = true; if (j.k[i] === '1') { if (i === last) m = false; else { if (!await ask(`「${s}」まで戻しますか？`, [['もどる', null], ['戻す', 1, 'go']])) return; m = 'back'; } }
-    const k = j.k.split(''); D.steps.forEach((x, n) => { if (m === true ? n <= i && k[n] === '0' : false) { k[n] = '1'; j.dt[n] = D.today; } if (m === true ? false : m === 'back' ? n > i : n >= i) { k[n] = '0'; j.dt[n] = ''; } }); j.k = k.join(''); drawCars(); await put('deskStep', [j.id, s, m]); if (!E && !typing()) render();
+    const b4 = T1.snap(j), k = j.k.split(''); D.steps.forEach((x, n) => { if (m === true ? n <= i && k[n] === '0' : false) { k[n] = '1'; j.dt[n] = D.today; } if (m === true ? false : m === 'back' ? n > i : n >= i) { k[n] = '0'; j.dt[n] = ''; } }); j.k = k.join(''); const df = T1.diff(j.id, b4, T1.snap(j)); if (df.h.length) HS[''].add(gridBack(df)); drawCars(); await put('deskStep', [j.id, s, m]); if (!E && !typing()) render();
   }
   /** 受付: 管理表に1行足す（フォルダと台帳は、番号が出たあとに作る） */
   async function recept(c) {
     const a = await ask(`受付　${c.m}`, [['もどる', null], ['受付する', 1, 'go']], `<div class="fr" style="width:420px"><span class="lb">区分</span><span class="tg">${D.kinds.map(x => `<button type="button" data-w="g_${esc(x)}">${esc(x)}</button>`).join('')}</span><label>内容</label><input class="fi" data-w="q"><label>担当</label><select class="fi" data-w="t"><option></option>${opt(D.staff, '')}</select><span class="lb">入庫</span><span class="tg" data-one><button type="button" class="on" data-w="now">いま入庫</button><button type="button" data-w="wait">予約</button></span><label>入庫予定</label><input class="fi" type="date" data-w="ie"><label class="tp">メモ</label><textarea class="fi" data-w="x" rows="2"></textarea></div>`); if (!a) return;
-    const f = a.f, n = S(c.no).normalize('NFKC').replace(/[-‐―ー−・.\s]/g, '').match(/(\d{1,4})$/), wait = f.wait === '1' || !!f.ie; const r = await put('deskAdd', [{c: who(c.c), n: n ? n[1] : S(c.no), m: c.m, q: f.q, t: f.t, x: f.x, g: D.kinds.filter(x => f['g_' + x] === '1'), inNow: !wait, ie: f.ie, key: rnd()}], '受付しました'); if (!r) return;
+    const f = a.f, n = S(c.no).normalize('NFKC').replace(/[-‐―ー−・.\s]/g, '').match(/(\d{1,4})$/), wait = f.wait === '1' || !!f.ie; const r = await put('deskAdd', [{c: who(c.c), n: n ? n[1] : S(c.no), m: c.m, q: f.q, t: f.t, x: f.x, g: D.kinds.filter(x => f['g_' + x] === '1'), inNow: !wait, ie: f.ie, key: rnd()}], '受付しました'); if (!r) return; (HS[page()] || HS['']).add(askGone(r.id, c.m));
     U.job = r.id; U.car = carOf[r.id].key; U.chip = wait ? 'wait' : 'on'; U.q = ''; U.tab = 'his'; if ($('q')) $('q').value = ''; if (!E) render(); after(r.id, null);
   }
   async function newEst(c) {
@@ -264,7 +336,7 @@
     v.lines = j ? S(j.w || j.q).split(/[\n、]+/).map(x => x.trim()).filter(x => x && x !== '車検').map(x => { const a = cut(x); return {n: a[0], w: a[1]}; }) : []; if (g.includes('車検')) v.cat = '車検'; return norm(v);
   }
   const cur = () => E.tab === 'inv' ? E.inv : E.est || E.inv, dirty = () => !!E && ['est', 'inv'].some(k => E[k] && E[k].rev !== E[k].done), job = () => byJob[E.id] || null, theC = () => (E.id && carOf[E.id]) || cars.find(c => c.key === E.car) || null;
-  function open_(id, t, car) { E = {id: id || '', tab: t, car: car || '', key: rnd(), kind: '', t: '', x: '', side: 'pv', est: null, inv: null, cu: 0, ready: false}; }
+  function open_(id, t, car) { E = {id: id || '', tab: t, car: car || '', key: rnd(), kind: '', t: '', x: '', side: 'pv', est: null, inv: null, cu: 0, ready: false, hw: Undo()}; }
   /** 伝票の中身をそろえる。まだ無いものは、見積書や案件から作る */
   async function prep() {
     const j = job(); if (E.id && !j) { if (!live) return false; toast(E.id + ' が見つかりません', true); E = null; go(''); return false; } if (!live) return false;
@@ -280,17 +352,17 @@
   const legal = () => { const d = cur(); if (!d || d.v.cars || !D.tax) return {}; const c = cars.find(x => x.row && nk(x.no) === nk(d.v.no)); return K.legal(d.v, d.v.sk || (c && c.sk) || '', D.tax, D.today, addM); };
   const stText = d => !d ? '' : d.rev !== d.done ? '未保存' : d.src === 'draft' ? '一時保存 ' + S(d.at).slice(5) : d.src === 'saved' ? 'PDF保存済み ' + S(d.at).slice(5) : d.src === 'copy' ? '見積書の写し' : '';
   async function drawSlip() {
-    if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
-    const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
-    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${E.tab === 'est' && !v.cars ? `<button type="button" class="bt gold" id="svb">車検証取り込み</button><button type="button" class="bt gold" data-cg="b" id="cgb"></button>` : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
+    if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; ini(E.est); ini(E.inv); if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
+    ini(E.est); ini(E.inv); const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
+    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${E.tab === 'est' && !v.cars ? `<button type="button" class="bt gold" data-cg="b" id="cgb"></button>` : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
       ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
-    head(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto(); if (E.id && !E.sv) svSoon(.4);
+    head(); ubtn(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto(); if (E.id && !E.sv) svSoon(.4);
   }
   function head() { const v = cur().v, c = theC(), e = $('sid'); if (!e) return; e.innerHTML = `${pl(v.no || (c && c.no) || '')}<div><div class="n1">${esc(v.car || (E.id ? '' : '新しい伝票'))}</div><div class="n2">${E.id ? esc(E.id) + '　' : ''}${esc(v.h ? sama(v.h, v.k) : '')}</div></div>`; const s = $('ss'), t = E.tab === 'work' ? '' : stText(cur()); s.textContent = t; s.classList.toggle('d', t === '未保存'); cgBtn(); }
   const fi = (k, l, v, o = {}) => `<label class="${o.area ? 'tp' : ''}" for="v_${k}">${l}</label>${o.s ? `<span class="sfx" data-s="${o.s}">` : ''}${o.area ? `<textarea class="fi" id="v_${k}" data-v="${k}">${esc(v[k])}</textarea>` : o.a ? `<select class="fi" id="v_${k}" data-v="${k}">${opt(o.a.includes(v[k]) ? o.a : o.a.concat(v[k]), v[k])}</select>` : `<input class="fi${o.n ? ' r n' : ''}" id="v_${k}" data-v="${k}" ${o.d ? 'type="date"' : ''} ${o.n ? 'inputmode="numeric"' : ''} value="${esc(o.n ? money(v[k]) : v[k])}" autocomplete="off" spellcheck="false">`}${o.s ? '</span>' : ''}`;
   function leftF(d) {
     const v = d.v, est = E.tab === 'est', j = job(), hl = '<div class="hl"></div>', g = j ? j.g : E.kind ? [E.kind] : [];
-    return `<div class="fr"><label for="v_h">宛名</label><span class="two"><input class="fi" id="v_h" data-v="h" value="${esc(v.h)}" autocomplete="off"><select class="fi" style="width:74px;padding-left:4px" data-v="k">${opt(['様', '御中', '殿', 'さん'], v.k)}</select></span>${fi('z', '郵便番号', v)}${fi('a', '住所', v)}${fi('tel', '電話番号', v)}${hl}${fi('car', '車名', v)}${fi('no', '登録番号', v)}${fi('fr', '初度登録', v)}${fi('vin', '車台番号', v)}${fi('ty', '型式', v)}<label for="v_ts">型式指定</label><span class="two"><input class="fi" style="flex:1.15" id="v_ts" data-v="ts" value="${esc(v.ts)}" autocomplete="off"><span class="lb" style="align-self:center;white-space:nowrap">類別</span><input class="fi" style="flex:1" data-v="rb" value="${esc(v.rb)}" autocomplete="off"></span>${fi('wt', K.cargo(v.no) ? '総重量' : '車両重量', v, {n: 1, s: 'kg'})}${fi('eco', '重量税区分', v, {a: ['', ...K.EKU]})}${fi('km', '走行距離', v, {n: 1, s: 'Km'})}${hl}${fi('d', est ? '見積日' : '請求日', v, {d: 1})}${fi('due', est ? '有効期限' : '支払期限', v, {d: 1})}${est ? '' : fi('in', '入庫日', v, {d: 1}) + fi('out', '納車日', v, {d: 1})}${fi('sk', '車検満了日', v, {d: 1})}${hl}<label>担当</label><select class="fi" data-e="t"><option></option>${opt(D.staff, j ? j.t : E.t)}</select><span class="lb">区分</span><span class="tg" data-e="g">${D.kinds.map(x => `<button type="button" class="${g.includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>${fi('rate', 'レート', v, {n: 1, s: '円'})}${fi('note', '備考', v, {area: 1})}</div>`;
+    return `<div class="fr"><label for="v_h">宛名</label><span class="two"><input class="fi" id="v_h" data-v="h" value="${esc(v.h)}" autocomplete="off"><select class="fi" style="width:74px;padding-left:4px" data-v="k">${opt(['様', '御中', '殿', 'さん'], v.k)}</select></span>${fi('z', '郵便番号', v)}${fi('a', '住所', v)}${fi('tel', '電話番号', v)}${hl}${est ? `<button type="button" class="bt gold" id="svb"${E.svt ? ' disabled' : ''}>${esc(E.svt || '車検証取り込み')}</button>` : ''}${fi('car', '車名', v)}${fi('no', '登録番号', v)}${fi('fr', '初度登録', v)}${fi('vin', '車台番号', v)}${fi('ty', '型式', v)}<label for="v_ts">型式指定</label><span class="two"><input class="fi" style="flex:1.15" id="v_ts" data-v="ts" value="${esc(v.ts)}" autocomplete="off"><span class="lb" style="align-self:center;white-space:nowrap">類別</span><input class="fi" style="flex:1" data-v="rb" value="${esc(v.rb)}" autocomplete="off"></span>${fi('wt', K.cargo(v.no) ? '総重量' : '車両重量', v, {n: 1, s: 'kg'})}${fi('eco', '重量税区分', v, {a: ['', ...K.EKU]})}${fi('km', '走行距離', v, {n: 1, s: 'Km'})}${hl}${fi('d', est ? '見積日' : '請求日', v, {d: 1})}${fi('due', est ? '有効期限' : '支払期限', v, {d: 1})}${est ? '' : fi('in', '入庫日', v, {d: 1}) + fi('out', '納車日', v, {d: 1})}${fi('sk', '車検満了日', v, {d: 1})}${hl}<label>担当</label><select class="fi" data-e="t"><option></option>${opt(D.staff, j ? j.t : E.t)}</select><span class="lb">区分</span><span class="tg" data-e="g">${D.kinds.map(x => `<button type="button" class="${g.includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>${fi('rate', 'レート', v, {n: 1, s: '円'})}${fi('note', '備考', v, {area: 1})}</div>`;
   }
   const NC = {q: 1, p: 1, h: 1, l: 1}, rowsN = () => Math.max(cur().v.lines.length + 1, 14);
   /** 明細の表。行を足す・消す・動かすときだけ描き直す（書いている途中の文字を消さないため） */
@@ -309,7 +381,11 @@
   /** 書き換えたあと: 未保存の印、控え、合計、プレビュー */
   let pvT = 0, bufT = 0;
   function touch(what) {
-    const d = cur(); d.rev++; head(); total(); if (what !== 'keep') sideLater(); clearTimeout(bufT); const me = E, t = E.tab === 'inv' ? 'inv' : 'est'; bufT = setTimeout(() => { if (E === me && dirty()) store(BUF, {id: E.id, car: E.car, tab: t, v: pack(E[t].v), base: E[t].base, kind: E.kind, t: E.t, at: Date.now()}); }, 700);
+    const d = cur(); note(d); d.rev++; head(); total(); if (what !== 'keep') sideLater(); keepBuf();
+  }
+  /** 書きかけの控えをこの端末に残す。保存したときの中身に戻っていれば、控えは要らない */
+  function keepBuf() {
+    clearTimeout(bufT); if (!dirty()) return unbuf(E.id); const me = E, t = E.tab === 'inv' ? 'inv' : 'est'; bufT = setTimeout(() => { if (E === me && dirty()) store(BUF, {id: E.id, car: E.car, tab: t, v: pack(E[t].v), base: E[t].base, kind: E.kind, t: E.t, at: Date.now()}); }, 700);
   }
   const sideLater = () => { clearTimeout(pvT); pvT = setTimeout(() => { if (E && (E.side === 'pv' || E.tab === 'work')) preview(); }, 260); };
   function pages(dpi) { const d = cur(), v = pack(d.v), j = job(); return E.tab === 'work' ? K.work(v, D.co, E.id, j || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, dt: []}, dpi) : K.slip(E.tab === 'est', v, D.co, E.id, dpi, j ? j.t : E.t); }
@@ -372,7 +448,7 @@
     if (m === 'swap') { const i = L.findIndex(l => l.c); at = had ? (i < 0 ? L.length : i) : 0; L = had ? L.filter(l => !l.c) : []; F = had ? F.filter(x => !x.c) : []; } const other = cgSum({lines: L, ...Object.fromEntries(FK.map(a => [a[0], F.filter(x => x.t === a[0])]))}) !== 0;
     L.splice(at, 0, ...s.lines); v.lines = norm({lines: L}).lines; v.fees = F.concat(s.fees); if (!other) { v.disc = s.disc; v.target = s.target; if (calc(pack(v)).total !== s.total) v.target = S(s.total); if (calc(pack(v)).total !== s.total) { d.v = JSON.parse(was); return toast('PDFの合計と合いませんでした。入れていません', true); } } else { v.target = ''; v.disc = S(num(m === 'add' ? v.disc : 0) + num(s.disc) || ''); }
     const h = o.head, set = {ts: h.ts, rb: h.rb, fr: h.fr, vin: h.vinx ? '' : h.vin, km: +h.km ? h.km : '', car: CG.name(h.car), no: h.nox || !/^\D+\d+\D+\d+$/.test(h.no) ? '' : h.no}; Object.keys(set).forEach(k => { if (set[k] && blank(v[k])) v[k] = S(set[k]); }); v.cg = {k: f.k, n: f.n}; E.tax = legal();
-    grid(); fees(); drawLeft(); if (quiet) { head(); total(); sideLater(); } else touch(); toast('コグニの見積を入れました　¥' + yen(s.total));
+    grid(); fees(); drawLeft(); if (quiet) { note(d); head(); total(); sideLater(); } else touch(); toast('コグニの見積を入れました　¥' + yen(s.total));
   }
   /** 「コグニ取り込み」: フォルダに1枚だけならすぐ入れる。2枚以上なら一覧から選ぶ */
   async function cgGo(b) {
@@ -412,12 +488,12 @@
   function svLook(quick) {
     const me = E; if (me.svp) return me.svp; return me.svp = send('carDoc', [me.id, null, quick ? 1 : 0]).then(r => { me.sv = {r, at: Date.now()}; return r; }).finally(() => { me.svp = null; });
   }
-  const svBtn = t => { const b = $('svb'); if (b) { b.disabled = !!t; b.textContent = t || '車検証取り込み'; } };
+  const svBtn = (me, t) => { me.svt = t || ''; const b = $('svb'); if (b && E === me) { b.disabled = !!t; b.textContent = t || '車検証取り込み'; } };
   function svSoon(s) { clearTimeout(svT.q); const me = E; svT.q = setTimeout(() => { if (E !== me || me.tab !== 'est' || !me.ready || document.hidden || me.svp || cur().v.cars || !svDue(cur().v)) return; svLook(1).catch(e => console.warn('車検証: ' + e.message)); }, s * 1000); }
   async function svGo() {
-    const me = E; if (!me.id) return svPick(); svBtn('読み込んでいます…');
+    const me = E; if (!me.id) return svPick(); svBtn(me, '読み込んでいます…');
     try { let r = me.svp && await me.svp.catch(() => null) || (me.sv && Date.now() - me.sv.at < 60000 ? me.sv.r : null); if (!r || !r.o) r = await svLook(); if (E !== me || me.tab !== 'est') return; if (r.o) svPut(r.o); else svWin(r); }
-    catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(); }
+    catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(me); }
   }
   /** 書いてあることを欄に入れる。車検証から分からないもの（車名、電話）と、前の車検のときの走行距離は入れない */
   function svPut(o) {
@@ -437,12 +513,12 @@
   function svPick() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf,.pdf'; i.onchange = () => svFile(i.files[0]); i.click(); }
   /** 手で選んだ・画面に落とした1枚。写真は小さくしてから送る */
   async function svFile(x) {
-    if (!x || !E || !E.ready) return; if (E.tab !== 'est') tab('est'); const me = E; if (cur().v.cars) return; svBtn('読み込んでいます…');
+    if (!x || !E || !E.ready) return; if (E.tab !== 'est') tab('est'); const me = E; if (cur().v.cars) return; svBtn(me, '読み込んでいます…');
     try {
       let b = x, t = 'application/pdf'; if (!/\.pdf$/i.test(x.name)) { let g; try { g = await createImageBitmap(x); } catch (e) { throw new Error('この写真は開けません'); } const k = Math.min(1, 2600 / Math.max(g.width, g.height)), c = document.createElement('canvas'); c.width = Math.round(g.width * k); c.height = Math.round(g.height * k); c.getContext('2d').drawImage(g, 0, 0, c.width, c.height); b = await new Promise(f => c.toBlob(f, t = 'image/jpeg', .88)); }
       if (b.size > 8e6) throw new Error('ファイルが大きすぎます（8MBまで）'); const u = await new Promise((f, n) => { const r = new FileReader(); r.onload = () => f(r.result); r.onerror = () => n(new Error('ファイルを開けません')); r.readAsDataURL(b); }), r = await send('carDoc', [me.id, {t, b: u.slice(u.indexOf(',') + 1), n: x.name}]);
       if (E !== me || me.tab !== 'est') return; if (r.a.length) await svUse(r.a[0]); else toast('車検証を読み取れませんでした', true);
-    } catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(); }
+    } catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(me); }
   }
   M.addEventListener('click', e => { if (E && e.target.closest('#svb')) svGo(); });
 
@@ -493,10 +569,10 @@
     if (b = q('[data-pa]')) { const o = norm(E.past[b.dataset.pa].v); v.lines = v.lines.filter(used).concat(o.lines.filter(used).map(l => ({...l}))); o.fees.forEach(f => { if (!v.fees.some(x => nk(x.n) === nk(f.n))) v.fees.push({...f, v: /重量税|自賠責|印紙/.test(f.n) ? '' : f.v}); }); E.tax = {}; retax(); grid(); fees(); touch(); return toast(o.lines.filter(used).length + '行写しました'); }
     if (b = q('[data-pl]')) { const [a, n] = b.dataset.pl.split('/'); v.lines = v.lines.filter(used).concat([norm(E.past[a].v).lines[n]].map(l => ({...l}))); grid(); touch(); return flash(b); }
     if (b = q('.pv canvas')) { if (E.tab === 'work' || v.cars) return; const o = document.createElement('div'); o.className = 'ov zm'; o.innerHTML = '<div class="pv"></div>'; o.firstChild.append(...pages(150).map(x => x.c)); o.onclick = () => o.remove(); return document.body.append(o); }
-    if (b = q('.tg[data-e] button')) { const j = job(), x = b.textContent; if (j) { j.g = D.kinds.filter(k => j.g.includes(k) !== (k === x)); b.classList.toggle('on'); put('deskSet', [j.id, {g: j.g}]); if (E.tab === 'work') sideLater(); } else { E.kind = E.kind === x ? '' : x; b.parentNode.querySelectorAll('button').forEach(k => k.classList.toggle('on', k.textContent === E.kind)); } return; }
+    if (b = q('.tg[data-e] button')) { const g = eGet('g'), x = b.textContent; eLog('g', eSet('g', job() ? D.kinds.filter(k => g.includes(k) !== (k === x)) : g[0] === x ? [] : [x])); const n = eGet('g'); return b.parentNode.querySelectorAll('button').forEach(k => k.classList.toggle('on', n.includes(k.textContent))); }
     if (!(b = q('[data-s]'))) return; const s = b.dataset.s, L = v.lines;
     if (s === 'back') return go(from); if (s === 'tab') return tab(b.dataset.t); if (s === 'hold') return hold(); if (s === 'pdf' || s === 'print') return out(s); if (s === 'pay') return go('pay/' + E.id);
-    if (s === 'copy') { if (!await ask('見積書の内容で書き直しますか？', [['もどる', null], ['写し直す', 1, 'go']])) return; const o = E.inv; copyInv(); E.inv.base = o.base; E.inv.src = o.src; E.inv.rev = o.rev + 1; E.inv.done = o.done; E.tax = legal(); drawSlip(); return touch(); }
+    if (s === 'copy') { if (!await ask('見積書の内容で書き直しますか？', [['もどる', null], ['写し直す', 1, 'go']])) return; const o = E.inv; copyInv(); o.v = E.inv.v; E.inv = o; E.tax = legal(); drawSlip(); return touch(); }
     if (s === 'insp') { E.tax = legal(); const n = inspFees(); fees(); touch(); return n ? null : toast('もう入っています'); } if (s === 'fx') { v.fees.splice(+b.dataset.r, 1); fees(); return touch(); }
     if (s === 'del') { const r = +b.dataset.r; if (r < L.length) { L.splice(r, 1); E.cu = r; grid(); touch(); } return cell(r, 'n'); }
     if (s === 'row') { const r = +b.dataset.r; E.cu = r; return sug(b, [['<span class="t">↑ 上へ動かす</span>', () => move(r, -1)], ['<span class="t">↓ 下へ動かす</span>', () => move(r, 1)], ['<span class="t">ここに行を入れる</span>', () => { while (L.length < r) L.push(blankLine()); L.splice(r, 0, blankLine()); grid(); touch(); cell(r, 'n'); }], ...(r < L.length ? [['<span class="t">この行を消す</span>', () => { L.splice(r, 1); grid(); touch(); cell(r, 'n'); }]] : [])]); }
@@ -504,17 +580,17 @@
   const blankLine = () => ({k: '', n: '', w: '', q: '', p: '', h: '', l: ''});
   function move(i, d) { const L = cur().v.lines, n = i + d; if (n < 0 || i >= L.length || n >= L.length) return; [L[i], L[n]] = [L[n], L[i]]; E.cu = n; grid(); touch(); cell(n, 'n'); }
   const flash = b => { b.classList.add('ad'); const c = b.querySelector('.c'); if (c) c.textContent = '＋'; };
-  M.addEventListener('change', e => { if (!E) return; const t = e.target, j = job(); if (t.dataset.e) { const k = t.dataset.e; if (j) { j[k] = t.value; put('deskSet', [j.id, {[k]: t.value}]); } else E[k] = t.value; if (E.tab === 'work' || (E.tab === 'est' && k === 't')) sideLater(); } });
+  M.addEventListener('change', e => { if (!E) return; const t = e.target, k = t.dataset.e; if (!k) return; const was = eSet(k, t.value); if (was !== t.value) eLog(k, was); });
   function workView() {
     const j = job() || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, ie: '', ce: '', ct: '', oe: ''}, d = (k, l, x = '') => `<label for="e_${k}">${l}</label>${x ? '<span class="two">' : ''}<input class="fi" type="date" id="e_${k}" data-e="${k}" value="${esc(j[k])}" ${job() ? '' : 'disabled'}>${x}${x ? '</span>' : ''}`;
     return `<div class="sbd" style="grid-template-columns:318px 1fr"><div class="lf"><div class="fr"><label for="e_t">担当</label><select class="fi" id="e_t" data-e="t"><option></option>${opt(D.staff, j.t)}</select><span class="lb">区分</span><span class="tg" data-e="g">${D.kinds.map(x => `<button type="button" class="${j.g.includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>${d('ie', '入庫予定')}${d('ce', '完成予定', `<input class="fi" type="time" data-e="ct" value="${esc(j.ct)}" ${job() ? '' : 'disabled'}>`)}${d('oe', '納車予定')}<label class="tp" for="e_x">指示・メモ</label><textarea class="fi" id="e_x" data-e="x" style="height:150px">${esc(j.x)}</textarea></div></div><div class="wk"><div class="pv" id="pv"></div></div></div>`;
   }
   /** 一時保存。新しい伝票なら番号が付いて、管理表に案件が入る。だめなら false */
   async function hold(force, more) { // more: このあと続けてPDFを作るとき（台帳などの仕事は、そのあとにまとめて）
-    const me = E, k = E.tab === 'inv' ? 'inv' : 'est', d = E[k] || cur(), est = d === E.est, v = pack(d.v), rev = d.rev; if (!E.id && (blank(v.h) || (blank(v.car) && blank(v.no)))) { toast('宛名と、車名か登録番号を入れてください', true); const f = $(blank(v.h) ? 'v_h' : 'v_car'); if (f) f.focus(); return false; }
+    const me = E, k = E.tab === 'inv' ? 'inv' : 'est', d = E[k] || cur(), est = d === E.est, v = pack(d.v), s = J(d.v), rev = d.rev; if (!E.id && (blank(v.h) || (blank(v.car) && blank(v.no)))) { toast('宛名と、車名か登録番号を入れてください', true); const f = $(blank(v.h) ? 'v_h' : 'v_car'); if (f) f.focus(); return false; }
     if (E.saving) { toast('保存しています…'); return false; } E.saving = true; const nw = !E.id; let r = null, err = ''; try { r = await api('deskHold', [E.id, est, v, {key: E.key, was: nw || force ? null : d.base, kind: E.kind}]); } catch (e) { err = e.message; } me.saving = false;
     if (!r) { if (/書き直されています/.test(err)) return clash(me, k, () => hold(true)); if (/未申請|未承認|合言葉/.test(err)) login(err); else toast(err, true); return false; }
-    apply(r); const o = D.docs[r.id] = D.docs[r.id] || {}; o[est ? 'de' : 'di'] = {v: JSON.stringify(v), at: r.at}; d.base = r.mark; d.done = rev; d.src = 'draft'; d.at = r.at; if (!dirtyOf(me)) unbuf(me.id); me.id = r.id; if (nw && E === me) { hash = 'slip/' + r.id + '/' + E.tab; history.replaceState(null, '', '#' + hash); const t = {}; if (E.t) t.t = E.t; if (E.x) t.x = E.x; if (Object.keys(t).length) put('deskSet', [r.id, t]); }
+    apply(r); const o = D.docs[r.id] = D.docs[r.id] || {}; o[est ? 'de' : 'di'] = {v: JSON.stringify(v), at: r.at}; d.base = r.mark; d.done = rev; d.s0 = s; d.src = 'draft'; d.at = r.at; if (!dirtyOf(me)) unbuf(me.id); me.id = r.id; if (nw && E === me) { hash = 'slip/' + r.id + '/' + E.tab; history.replaceState(null, '', '#' + hash); const t = {}; if (E.t) t.t = E.t; if (E.x) t.x = E.x; if (Object.keys(t).length) put('deskSet', [r.id, t]); }
     if (E === me) { head(); if (E.side === 'pv' && nw) sideLater(); tabsMark(); } if (!more) { toast((nw ? r.id + ' で' : '') + '一時保存しました'); after(r.id, v, true); } return true;
   }
   const unbuf = id => { const u = store(BUF); if (u && u.id === id) store(BUF, null); }, dirtyOf = e => ['est', 'inv'].some(k => e[k] && e[k].rev !== e[k].done), tabsMark = () => document.querySelectorAll('.ft button').forEach(b => { const x = E[b.dataset.t], i = b.querySelector('i'), t = !x || b.dataset.t === 'work' ? '' : x.src === 'saved' ? '済' : x.src === 'draft' ? '書きかけ' : ''; if (i) i.remove(); if (t) b.insertAdjacentHTML('beforeend', `<i>${t}</i>`); });
@@ -523,14 +599,14 @@
   async function out(s) {
     if (E.saving) return toast('保存しています…'); const me = E, w = E.tab === 'work', inv = E.tab === 'inv', d = cur(), v = pack(d.v), r = calc(v);
     if (!w && s === 'pdf') { const bad = r.err || (blank(v.h) && !v.cars ? '宛名を入れてください' : !v.d ? (inv ? '請求日' : '見積日') + 'を入れてください' : !(r.total > 0) ? '金額を入れてください' : ''); if (bad) return toast(bad, true); const q = (v.lines || []).findIndex(l => K.noQ(l)); if (q >= 0 && !await ask(`「${v.lines[q].n}」の数量が空です`, [['もどる', null], ['このまま保存', 1, 'go']])) return cell(d.v.lines.findIndex(l => K.noQ(l)), 'q'); }
-    const nw = !E.id; if (nw && !await hold(false, s === 'pdf' && !w)) return; if (E !== me) return; await V.seal(D.co); if (s === 'print') return K.print(pages(240)); const j = job(), rev = d.rev; E.saving = true; toast('PDFを保存しています…'); let x = null, err = '';
+    const nw = !E.id; if (nw && !await hold(false, s === 'pdf' && !w)) return; if (E !== me) return; await V.seal(D.co); if (s === 'print') return K.print(pages(240)); const j = job(), rev = d.rev, s0 = J(d.v); E.saving = true; toast('PDFを保存しています…'); let x = null, err = '';
     try { const b = K.b64(K.pdf(pages(240))); x = w ? await api('addDoc', [j.row, E.id, '作業指示書', b, true]) : await api('deskSave', [E.id, !inv, v, b, {was: me.force ? null : d.base, total: r.total}]); } catch (e) { err = e.message; } me.saving = false; me.force = false;
     if (!x) { if (nw && !w) after(me.id, v, true); if (/書き直されています/.test(err)) return clash(me, inv ? 'inv' : 'est', () => { me.force = true; return out(s); }); if (/未申請|未承認|合言葉/.test(err)) return login(err); return toast(err, true); }
-    if (!w) { apply(x); const o = D.docs[E.id] = D.docs[E.id] || {}; o[inv ? 'inv' : 'est'] = {v: JSON.stringify(v), t: r.total, at: x.at, f: x.name}; delete o[inv ? 'di' : 'de']; d.base = x.mark; d.done = rev; d.src = 'saved'; d.at = x.at; if (!dirtyOf(me)) unbuf(me.id); if (E === me) { if (inv) drawSlip(); else { head(); tabsMark(); } } after(me.id, v, false); if (x.add && x.add.length) lastAt = 0; }
+    if (!w) { apply(x); const o = D.docs[E.id] = D.docs[E.id] || {}; o[inv ? 'inv' : 'est'] = {v: JSON.stringify(v), t: r.total, at: x.at, f: x.name}; delete o[inv ? 'di' : 'de']; d.base = x.mark; d.done = rev; d.s0 = s0; d.src = 'saved'; d.at = x.at; if (!dirtyOf(me)) unbuf(me.id); if (E === me) { if (inv) drawSlip(); else { head(); tabsMark(); } } after(me.id, v, false); if (x.add && x.add.length) lastAt = 0; }
     toast((x.where || '') + 'に保存しました\n' + x.name + (x.add && x.add.length ? '\n料金表に追加: ' + x.add.join('、') : ''));
   }
   async function leave() {
-    if (!dirty()) return true; const a = await ask('まだ保存していません', [['もどる', null], ['保存しない', 'no', 'red'], ['一時保存', 'yes', 'go']]); if (!a) return false; if (a === 'no') { clearTimeout(bufT); unbuf(E.id); return true; }
+    if (!dirty()) return true; const a = await ask('まだ保存していません', [['もどる', null], ['保存しない', 'no', 'red'], ['一時保存', 'yes', 'go']]); if (!a) return false; if (a === 'no') { clearTimeout(bufT); unbuf(E.id); lost = {e: E, h: hash, n: null}; return true; }
     for (const k of ['est', 'inv']) if (E[k] && E[k].rev !== E[k].done) { E.tab = k; if (!await hold()) return false; } return true;
   }
   addEventListener('beforeunload', e => { if (dirty() || busy || T1.wait() || T2.wait() || T3.wait()) e.preventDefault(); });
@@ -548,8 +624,8 @@
     if (E || !document.querySelector('.pay')) return; const q = s => e.target.closest(s); let b; if (q('[data-y]')) return;
     if (b = q('[data-p]')) { const id = b.dataset.p; if (P.sel[id] === undefined) P.sel[id] = S(rest(byJob[id]) || byJob[id].y || ''); else delete P.sel[id]; return drawPay(); }
     if (b = q('#p_k button')) { P.k = b.textContent; return drawPay(); }
-    if (b = q('#p_go')) { b.disabled = true; const r = await put('deskPay', [Object.keys(P.sel).map(id => ({id, d: P.d, k: P.k, y: num(P.sel[id]), x: P.x, key: rnd()}))], '入金を記録しました'); if (r) { P.sel = {}; P.x = ''; } return drawPay(); }
-    if (b = q('[data-un]')) { const p = D.pay.find(x => x.key === b.dataset.un); if (!await ask(`${samaC(p.c)}　${yen(p.y)}円の入金を取り消しますか？`, [['もどる', null], ['取り消す', 1, 'go']])) return; b.disabled = true; await put('deskUnpay', [p.key], '取り消しました'); return drawPay(); }
+    if (b = q('#p_go')) { b.disabled = true; const L = Object.keys(P.sel).map(id => ({id, d: P.d, k: P.k, y: num(P.sel[id]), x: P.x, key: rnd()})), r = await put('deskPay', [L], '入金を記録しました'); if (r) { P.sel = {}; P.x = ''; HS.pay.add(payOff(L)); } if (here('pay')) drawPay(); return; }
+    if (b = q('[data-un]')) { const p = D.pay.find(x => x.key === b.dataset.un); if (!await ask(`${samaC(p.c)}　${yen(p.y)}円の入金を取り消しますか？`, [['もどる', null], ['取り消す', 1, 'go']])) return; b.disabled = true; if (await put('deskUnpay', [p.key], '取り消しました')) HS.pay.add(payOn([p])); if (here('pay')) drawPay(); return; }
     if (b = q('[data-rc]')) return receipt(D.pay.find(x => x.key === b.dataset.rc));
   });
   M.addEventListener('input', e => { if (E) return; const t = e.target; if (t.dataset.y) { P.sel[t.dataset.y] = t.value.replace(/,/g, ''); const s = Object.values(P.sel).reduce((a, x) => a + num(x), 0); $('p_t').textContent = yen(s) + '円'; $('p_go').disabled = !s; } if (t.id === 'p_d') P.d = t.value; if (t.id === 'p_x') P.x = t.value; });
@@ -572,7 +648,7 @@
     if (E) return; const q = s => e.target.closest(s); let b; if ((b = q('[data-k]')) && b.closest('.mo')) { Q.k = b.dataset.k; if (Q.m === 'past') Q.m = ''; return drawDue(); } if (b = q('[data-m]')) { Q.m = b.dataset.m; return drawDue(); }
     if (b = q('[data-open]')) { U.car = b.dataset.open; U.job = ''; U.q = ''; U.chip = 'all'; U.tab = 'his'; return go(''); } if (b = q('[data-rcp]')) return recept(cars.find(c => c.key === b.dataset.rcp)); if (b = q('[data-y0]')) { Y.y = b.dataset.y0; Y.m = ''; return drawSales(); } if (b = q('[data-mo]')) { Y.m = Y.m === b.dataset.mo ? '' : b.dataset.mo; return drawSales(); }
   });
-  M.addEventListener('change', e => { const t = e.target; if (E || !t.dataset.sta) return; const c = cars.find(x => x.key === t.dataset.sta), o = {}; CARF.forEach(a => o[a[0]] = S(c[a[0]])); o.c = who(c.c); o.st = t.value; put('deskCar', [c.row, c.no, o]); });
+  M.addEventListener('change', e => { const t = e.target; if (E || !t.dataset.sta) return; const c = cars.find(x => x.key === t.dataset.sta), o = vals(c, CARF); HS.due.add(carBack(c.no, {st: o.st})); o.st = c.st = t.value; put('deskCar', [c.row, c.no, o]); });
 
   // ===== 売上 =====
   const Y = {y: '', m: ''};
@@ -598,17 +674,17 @@
     ready: async id => { for (let t = Date.now(); !T1.sent(id) && Date.now() - t < 20000;) await new Promise(r => setTimeout(r, 150)); if (!T1.sent(id)) throw new Error('依頼内容をまだ保存できていません。つながってから押してください'); }});
 
   // ===== 管理表（「2026」の表。grid.js） =====
-  const T1 = window.LHGrid({why: Why, M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, none, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
+  const T1 = window.LHGrid({why: Why, ub: () => ubtn(), M, $, esc, S, fold, md, sl, K, yen, rnd, sug, cliSug, who, samaC, pl, stage, none, docSt, IS, no5, toast, ask, api, put, apply, load, login, go, D: () => D, live: () => live, byJob: id => byJob[id], cars: () => cars, hold: n => { busy += n; if (n > 0) { wr++; unwatch(); } else watch(0); state(); }, off: v => { off = v; state(); }, car: id => { U.car = carOf[id].key; U.job = id; U.q = ''; U.chip = 'all'; U.tab = 'his'; go(''); }});
 
   // ===== 料金表と整備セット（price.js） =====
-  const T2 = window.LHPrice({M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
+  const T2 = window.LHPrice({ub: () => ubtn(), hot, M, $, esc, S, nk, fold, num, yen, money, rnd, sug, toast, ask, api, put, apply, load, login, find, itemH, words: WORDS, D: () => D, live: () => live, off: v => { off = v; state(); }});
 
   // ===== 車のページの写真（pics.js） =====
   const Pic = window.LHPics({M, esc, md, day0, send, toast, D: () => D, car: () => theCar(), count: () => { const c = theCar(), b = document.querySelector('[data-tab="pic"]'); if (c && b) b.textContent = '写真' + (Pic.count(c) ? '（' + Pic.count(c) + '）' : ''); }});
 
   // ===== お客様台帳と車両台帳（ledger.js） =====
   const openCar = (key, q) => { U.car = key; U.job = ''; U.q = q; U.chip = 'all'; U.tab = 'his'; go(''); if ($('car')) document.querySelector('.cars').classList.add('v'); };
-  const T3 = window.LHLedger({M, $, esc, S, nk, fold, yen, money, rnd, sl, cliSug, who, toast, ask, api, put, apply, load, login, rest, tail, eku: K.EKU, billed: j => !!on(j, '請求'), D: () => D, live: () => live, cars: () => cars, off: v => { off = v; state(); }, car: row => openCar('c' + row, ''), cli: n => { const c = cars.find(x => nk(x.c) === nk(n) || x.jobs.some(j => nk(j.c) === nk(n))); if (c) openCar(c.key, who(n)); else toast('車も案件も、まだありません'); }});
+  const T3 = window.LHLedger({ub: () => ubtn(), hot, M, $, esc, S, nk, fold, yen, money, rnd, sl, cliSug, who, toast, ask, api, put, apply, load, login, rest, tail, eku: K.EKU, billed: j => !!on(j, '請求'), D: () => D, live: () => live, cars: () => cars, off: v => { off = v; state(); }, car: row => openCar('c' + row, ''), cli: n => { const c = cars.find(x => nk(x.c) === nk(n) || x.jobs.some(j => nk(j.c) === nk(n))); if (c) openCar(c.key, who(n)); else toast('車も案件も、まだありません'); }});
 
   // ===== はじめ =====
   const k0 = store(KEEP); if (k0 && k0.v === 1 && Date.now() - k0.t < 3 * 864e5) { D = k0.d; index(); } bar(); if (location.hash) route(); else if (D) render(); hash = location.hash.slice(1); load();
@@ -616,7 +692,7 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') { // 新しい版が出たら、触っていないとき（1分）に自分で入れ替える。開いたままの画面も新しくなる
     const sw = navigator.serviceWorker, IDLE = 60000, CHECK = 600000; let had = !!sw.controller, last = 0, fresh = false, at = Date.now(), reg = null;
     ['pointerdown', 'keydown', 'wheel'].forEach(k => addEventListener(k, () => { last = Date.now(); }, {capture: true, passive: true}));
-    const swap = () => { if (fresh && !busy && !loading && !dirty() && !typing() && !T1.wait() && !T2.wait() && !T3.wait() && (!last || Date.now() - last > IDLE)) { fresh = false; location.reload(); } };
+    const swap = () => { if (fresh && !busy && !loading && !dirty() && !typing() && !T1.wait() && !T2.wait() && !T3.wait() && (!last || Date.now() - last > (lost || (hist() && hist().n()) ? 600000 : IDLE))) { fresh = false; location.reload(); } };
     const check = () => { if (reg && Date.now() - at > CHECK) { at = Date.now(); reg.update().catch(() => {}); } swap(); };
     sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } had = true; }); sw.register('sw.js').then(r => { reg = r; }).catch(() => {}); setInterval(check, 5000); addEventListener('focus', check);
   }

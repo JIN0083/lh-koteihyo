@@ -4,6 +4,7 @@ window.LHPrice = function (X) {
   const KIND = ['作業', '部品', '課税の諸費用', '税込の費用', '非課税の諸費用', '値引き'], HIDE = '出さない', FEE = KIND.slice(2, 5), NUM = {h: 1, l: 1, p: 1}, LOCK = ['1年車検', '2年車検'];
   const COL = [['t', '種類'], ['n', '項目'], ['w', '方法'], ['h', '工数'], ['l', '工賃・金額'], ['p', '部品単価'], ['u', '単位'], ['m', 'メモ']], KEY = COL.map(c => c[0]);
   const G = {v: 'price', f: '', q: ''}; let rows = [], sets = [], pend = {}, fly = null, tm = 0, flash = '';
+  const H = window.LHUndo(X.ub), wait = () => { X.toast('保存しているところです', true); return null; }; // 1つ前に戻す
   const nums = x => S(x).normalize('NFKC').replace(/[,¥円\s]/g, ''), low = window.matchMedia('(max-width:820px)');
 
   // ===== シートの中身と合わせる =====
@@ -13,7 +14,7 @@ window.LHPrice = function (X) {
     const same = raw.map(r => take(o => o.b && r.k && o.b.k === r.k && o.b.n === r.n)), code = raw.map((r, i) => same[i] || take(o => o.b && r.k && o.b.k === r.k)), all = raw.map((r, i) => code[i] || take(o => !!o.sent === !o.b && nk(o.n) === nk(r.n) && nk(o.w) === nk(r.w)) || null);
     const out = raw.map((r, i) => { const o = all[i] || {id: rnd()}, w = Object.assign({}, fly && fly[o.id], pend[o.id]); KEY.forEach(k => o[k] = w[k] === undefined ? S(r[k]) : w[k]); o.k = r.k; o.b = {row: r.row, k: r.k, n: r.n, w: r.w}; delete o.sent; return o; });
     rows = left.filter(o => !o.b && !(o.sent && !fly)).concat(out); // まだ送っていない新しい行は、いちばん上に残す
-    const S0 = (D().price || {}).sets || [], busy = s => s.dirty || s.fly; sets = S0.map(s => { const o = sets.find(x => x.was === s.n) || {id: rnd()}; if (busy(o)) return o; o.was = o.n = s.n; o.base = s.items.map(x => ({n: S(x.n), q: S(x.q)})); if (!same_(o.items, o.base)) o.items = o.base.map(x => ({...x})); return o; }).concat(sets.filter(s => !S0.some(x => x.n === s.was) && (busy(s) || !s.was)));
+    const S0 = (D().price || {}).sets || [], busy = s => s.dirty || s.fly; sets = S0.map(s => { const o = sets.find(x => x.was === s.n) || {id: rnd()}; if (busy(o)) return o; o.was = o.n = s.n; o.base = s.items.map(x => ({n: S(x.n), q: S(x.q)})); if (!same_(o.items, o.base)) o.items = o.base.map(x => ({...x})); o.h = shot(o); return o; }).concat(sets.filter(s => !S0.some(x => x.n === s.was) && (busy(s) || !s.was)));
   }
   const full = a => (a || []).filter(x => S(x.n).trim()), same_ = (a, b) => JSON.stringify(full(a).map(x => [x.n, nums(x.q)])) === JSON.stringify(full(b).map(x => [x.n, nums(x.q)]));
   const kick = ms => { clearTimeout(tm); tm = setTimeout(flush, ms); }, ready = o => o.b || S(o.n).trim();
@@ -22,9 +23,9 @@ window.LHPrice = function (X) {
     if (!ids.length && !st) return; fly = {}; let r;
     try {
       if (ids.length) {
-        const list = ids.map(id => { const o = rows.find(x => x.id === id), v = pend[id]; fly[id] = v; delete pend[id]; if (v.del) return {...o.b, del: 1}; if (o.b) return {...o.b, set: v}; o.sent = 1; const n = {}; KEY.forEach(k => { if (S(o[k]) !== '') n[k] = o[k]; }); return {add: id, set: n}; });
+        const list = ids.map(id => { const o = rows.find(x => x.id === id), v = pend[id]; fly[id] = v; delete pend[id]; if (v.del) return {...o.b, del: 1}; if (o.b) return {...o.b, set: v}; o.sent = 1; const n = {}; KEY.forEach(k => { if (S(o[k]) !== '') n[k] = o[k]; }); return {add: id, set: n, ...(o.code ? {code: o.code} : {})}; });
         r = await X.api('deskPrice', [list]); if (r.miss) X.toast('シートで変わっていた行があるので、読み直しました', true);
-      } else { st.fly = 1; st.dirty = 0; const now = full(st.items).map(x => ({n: x.n.trim(), q: nums(x.q)})); r = await X.api('deskPack', [st.was || '', st.n.trim(), now, st.base || []]); st.was = st.n = st.n.trim(); st.base = now; }
+      } else { st.fly = 1; st.dirty = 0; const now = full(st.items).map(x => ({n: x.n.trim(), q: nums(x.q)})); r = await X.api('deskPack', [st.was || '', st.n.trim(), now, st.base || [], (!st.was && st.bf) || '']); st.was = st.n = st.n.trim(); st.base = now; }
       if (st) st.fly = 0; const was = fly; fly = null; X.off(false); X.apply(r); paint(Object.keys(was)); if (Object.keys(pend).length || sets.some(s => s.dirty)) kick(50);
     } catch (e) {
       const net = /通信/.test(e.message), was = fly; fly = null; if (/未申請|未承認|合言葉/.test(e.message)) return X.login(e.message);
@@ -32,7 +33,25 @@ window.LHPrice = function (X) {
       else { X.toast(e.message, true); if (st && st.fly) { st.fly = 0; if (/書き直されて|消えて/.test(e.message)) { st.items = null; X.load(); } else st.dirty = 0; st.bad = 1; } Object.keys(was).forEach(id => { const o = rows.find(x => x.id === id); if (o && !o.b) { delete o.sent; delete o.done; } }); sync(); paint(); } // 断られたら、シートの内容に戻す
     }
   }
-  const put = (o, k, v) => { if (S(o[k]) === v) return; o[k] = v; (pend[o.id] = pend[o.id] || {})[k] = v; kick(250); };
+  const put = (o, k, v, quiet) => { if (S(o[k]) === v) return; if (!quiet) H.add(edit(o, k, S(o[k])), o.id + k); o[k] = v; (pend[o.id] = pend[o.id] || {})[k] = v; kick(250); };
+
+  // ===== 1つ前に戻す =====
+  const edit = (o, k, v) => Object.assign(() => { const was = S(o[k]); if (!rows.includes(o) || gone(o) || was === v) return; put(o, k, v, true); if (o.t === '設定' && k === 'l') { D().price.rate = Number(v); paint(); X.hot($('zh')); } else see(o, k); return edit(o, k, was); }, {of: o});
+  const drop = o => { o.k0 = o.k; pend[o.id] = {del: 1}; const el = $('zb').querySelector(`[data-zr="${o.id}"]`); if (el) el.remove(); flush(); };
+  /** 足した行を消す・消した行を足す（前のコードで足すので、元の場所に戻る） */
+  const added = o => () => { if (!rows.includes(o) || gone(o)) return; if (!o.b || (fly && fly[o.id])) return wait(); drop(o); return dropped(o); };
+  const dropped = o => () => { const v = {}; KEY.forEach(k => v[k] = S(o[k])); const n = {id: rnd(), ...v, k: '', code: o.k0 || '', done: 1}; H.cut(o); rows.unshift(n); pend[n.id] = {}; kick(50); see(n, 'n'); return added(n); };
+  /** セットの、いまの中身（名前と項目） */
+  const shot = s => JSON.stringify({n: S(s.n), items: full(s.items).map(x => ({n: x.n, q: S(x.q)}))}), note = s => { const w = s.h, now = shot(s); s.h = now; if (w !== undefined && w !== now) H.add(setTo(s, w)); };
+  const setTo = (s, w) => async () => {
+    const now = shot(s), o = JSON.parse(w); if (now === w) return; if (!o.items.length) { if (s.fly || (!s.was && s.dirty && s.done)) return wait(); return await kill(s) ? setTo(s, now) : false; }
+    s.n = o.n; s.items = o.items; s.h = w; delete s.bad; if (!sets.includes(s)) { s.was = ''; s.base = []; s.done = 1; const i = sets.findIndex(x => x.was === s.bf); sets.splice(i < 0 ? sets.length : i, 0, s); } s.dirty = 1; kick(300); see(s); return setTo(s, now);
+  };
+  /** セットごと消す */
+  async function kill(s) { const i = sets.indexOf(s); s.bf = (sets.slice(i + 1).find(x => x.was) || {}).was || ''; if (s.was && !await X.put('deskPack', [s.was, s.was, [], s.base], '消しました')) return false; sets = sets.filter(x => x !== s); s.was = ''; s.base = []; s.items = []; s.dirty = s.fly = 0; s.h = shot(s); sync(); paint(); return true; }
+  function see(o, k) {
+    const b = $('zb'); if (!b) return; const a = document.activeElement; if (b.contains(a)) a.blur(); G.v = k ? 'price' : 'set'; if (k && !hit(o)) { G.q = $('zq').value = ''; G.f = o.t === HIDE ? HIDE : ''; } paint(); setTimeout(() => { const e = $('zb') && $('zb').querySelector(k ? `[data-zr="${o.id}"] [data-zf="${k}"]` : `[data-zs="${o.id}"]`); X.hot(e); }, 150);
+  }
 
   // ===== 描く =====
   const gone = o => !!((pend[o.id] || {}).del || (fly && fly[o.id] || {}).del), hit = o => { if (gone(o)) return false; if (!o.b && !o.sent) return true; if (G.f ? o.t !== G.f : o.t === HIDE) return false; const q = fold(G.q); return !q || fold(o.n + o.w + o.m).includes(q) || S(o.k) === S(G.q).trim(); };
@@ -61,7 +80,7 @@ window.LHPrice = function (X) {
   let rt = 0; const later = () => { clearTimeout(rt); rt = setTimeout(() => { const a = document.activeElement; if ($('zb') && !($('zb').contains(a) && a.matches('input,select'))) paint(); }, 120); };
 
   // ===== 書く =====
-  const rowAt = e => { const r = e.closest('[data-zr]'); return r && rows.find(o => o.id === r.dataset.zr); }, setAt = e => { const r = e.closest('[data-zs]'); return r && sets.find(o => o.id === r.dataset.zs); }, touch = s => { s.dirty = 1; delete s.bad; kick(500); };
+  const rowAt = e => { const r = e.closest('[data-zr]'); return r && rows.find(o => o.id === r.dataset.zr); }, setAt = e => { const r = e.closest('[data-zs]'); return r && sets.find(o => o.id === r.dataset.zs); }, touch = s => { note(s); s.dirty = 1; delete s.bad; kick(500); };
   function change(e) {
     const t = e.target, k = t.dataset.zf, o = rowAt(t), s = setAt(t);
     if (t.id === 'zh') { const v = nums(t.value), r = rows.find(x => x.t === '設定'); if (!(Number(v) > 0)) { X.toast('数字を入れてください', true); return void (t.value = money(D().price.rate)); } if (Number(v) === D().price.rate) return; D().price.rate = Number(v); if (r) put(r, 'l', v); else { const n = {id: rnd(), t: '設定', n: 'レバレート（1時間）', w: '', h: '', l: v, p: '', u: '', m: '', done: 1}; rows.unshift(n); pend[n.id] = {l: v}; kick(100); } return soon(); }
@@ -85,18 +104,18 @@ window.LHPrice = function (X) {
   /** 欄から出たとき: 新しい行は、名前があれば送る。何も書いていなければ消す */
   function out(e) {
     const o = rowAt(e.target), s = setAt(e.target), to = e.relatedTarget;
-    if (o && !o.b && !o.sent && !(to && to.closest && to.closest(`[data-zr="${o.id}"]`))) setTimeout(() => { if (rowAt(document.activeElement || document.body) === o) return; if (S(o.n).trim()) { o.done = 1; flash = o.id; pend[o.id] = pend[o.id] || {}; kick(50); } else if (KEY.every(k => k === 't' || S(o[k]) === '')) { rows = rows.filter(x => x !== o); delete pend[o.id]; } else X.toast('項目の名前を入れてください', true); }, 60);
+    if (o && !o.b && !o.sent && !(to && to.closest && to.closest(`[data-zr="${o.id}"]`))) setTimeout(() => { if (rowAt(document.activeElement || document.body) === o) return; if (S(o.n).trim()) { if (!o.done) { H.cut(o); H.add(added(o)); } o.done = 1; flash = o.id; pend[o.id] = pend[o.id] || {}; kick(50); } else if (KEY.every(k => k === 't' || S(o[k]) === '')) { rows = rows.filter(x => x !== o); delete pend[o.id]; } else X.toast('項目の名前を入れてください', true); }, 60);
     if (s && !s.was && !(to && to.closest && to.closest(`[data-zs="${s.id}"]`))) { if (full(s.items).length && S(s.n).trim()) { s.done = 1; if (s.dirty) kick(50); } } later();
   }
   function addItem(s) { s.items.push({n: '', q: ''}); const e = $('zb').querySelector(`[data-zs="${s.id}"]`); e.outerHTML = card(s); const a = $('zb').querySelectorAll(`[data-zs="${s.id}"] [data-zf=n]`); a[a.length - 1].focus(); }
   async function click(e) {
     const q = s => e.target.closest(s); let b; if (b = q('[data-zv]')) { G.v = b.dataset.zv; $('zb').scrollTop = 0; return paint(); } if (b = q('[data-zc]')) { G.f = b.dataset.zc; $('zb').scrollTop = 0; return paint(); } if (!(b = q('[data-za]'))) return; const a = b.dataset.za, o = rowAt(b), s = setAt(b);
     if (a === 'add' && G.v === 'price') { let n = rows.find(x => !x.b && !x.sent); if (!n) { n = {id: rnd(), t: KIND.includes(G.f) ? G.f : '作業'}; KEY.slice(1).forEach(k => n[k] = ''); rows.unshift(n); } document.activeElement.blur(); paint(); $('zb').scrollTop = 0; return $('zb').querySelector(`[data-zr="${n.id}"] [data-zf=n]`).focus(); }
-    if (a === 'add') { const n = {id: rnd(), was: '', n: '', base: [], items: [{n: '', q: ''}]}; sets = sets.filter(x => x.was || x.dirty); sets.unshift(n); document.activeElement.blur(); paint(); $('zb').scrollTop = 0; return $('zb').querySelector('[data-zn]').focus(); }
-    if (a === 'del') { if (!o.b && !o.sent) { rows = rows.filter(x => x !== o); delete pend[o.id]; return paint(); } if (!await X.ask(`${o.k ? o.k + '　' : ''}${o.n}${o.w ? ' ' + o.w : ''}`, [['もどる', null], ['この行を消す', 1, 'red']])) return; if (!o.b) return X.toast('保存しているところです', true); pend[o.id] = {del: 1}; const el = $('zb').querySelector(`[data-zr="${o.id}"]`); if (el) el.remove(); return flush(); }
+    if (a === 'add') { const n = {id: rnd(), was: '', n: '', base: [], items: [{n: '', q: ''}]}; n.h = shot(n); sets = sets.filter(x => x.was || x.dirty); sets.unshift(n); document.activeElement.blur(); paint(); $('zb').scrollTop = 0; return $('zb').querySelector('[data-zn]').focus(); }
+    if (a === 'del') { if (!o.b && !o.sent) { rows = rows.filter(x => x !== o); delete pend[o.id]; return paint(); } if (!await X.ask(`${o.k ? o.k + '　' : ''}${o.n}${o.w ? ' ' + o.w : ''}`, [['もどる', null], ['この行を消す', 1, 'red']])) return; if (!o.b) return wait(); drop(o); return H.add(dropped(o)); }
     if (a === 'additem') return addItem(s); if (a === 'up') { const i = +b.closest('[data-zi]').dataset.zi; s.items.splice(i - 1, 0, s.items.splice(i, 1)[0]); touch(s); return void (b.closest('[data-zs]').outerHTML = card(s)); }
     if (a === 'delitem') { const i = +b.closest('[data-zi]').dataset.zi, l = s.items.filter((x, n) => n !== i); if (s.was && !full(l).length) return X.toast('セットごと消すときは「消す」を押してください', true); s.items = l; touch(s); return void (b.closest('[data-zs]').outerHTML = card(s)); }
-    if (a === 'delset') { if (!s.was) { sets = sets.filter(x => x !== s); return paint(); } if (!await X.ask(`整備セット「${s.n}」を消しますか？`, [['もどる', null], ['消す', 1, 'red']], LOCK.includes(s.was) ? '<div style="margin-bottom:12px">車検整備を選んだときに、このセットが自動で入らなくなります。</div>' : '')) return; b.disabled = true; if (await X.put('deskPack', [s.was, s.was, [], s.base], '消しました')) sets = sets.filter(x => x !== s); sync(); paint(); }
+    if (a === 'delset') { if (!s.was) { sets = sets.filter(x => x !== s); return paint(); } if (!await X.ask(`整備セット「${s.n}」を消しますか？`, [['もどる', null], ['消す', 1, 'red']], LOCK.includes(s.was) ? '<div style="margin-bottom:12px">車検整備を選んだときに、このセットが自動で入らなくなります。</div>' : '')) return; b.disabled = true; const w = shot(s); if (await kill(s)) H.add(setTo(s, w)); else { sync(); paint(); } }
   }
-  return {draw, again: () => { sync(); if ($('zz')) paint(); }, wait: () => !!(fly || Object.keys(pend).length || rows.some(o => !o.b && S(o.n).trim()) || sets.some(s => s.dirty || s.fly || (!s.was && full(s.items).length)))};
+  return {draw, hist: H, again: () => { sync(); if ($('zz')) paint(); }, wait: () => !!(fly || Object.keys(pend).length || rows.some(o => !o.b && S(o.n).trim()) || sets.some(s => s.dirty || s.fly || (!s.was && full(s.items).length)))};
 };
