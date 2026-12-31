@@ -13,7 +13,7 @@
   try { pin = localStorage.getItem('lhdev') || ''; if (!/^dev-/.test(pin)) localStorage.setItem('lhdev', pin = 'dev-' + [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('')); } catch (e) {}
 
   // ===== 知らせ・窓・候補 =====
-  function toast(t, err) { const e = $('ts'); e.textContent = t; e.className = err ? 'e' : ''; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', err ? 5000 : 2600); }
+  function toast(t, err) { const e = $('ts'); e.textContent = t; e.className = err === true ? 'e' : ''; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', err ? 5000 : 2600); }
   /** 窓を出す。bs: [[文字, 返す値, 見た目], …]。背景を押すか Esc で null */
   function ask(title, bs, body) {
     return new Promise(ok => {
@@ -282,9 +282,9 @@
   async function drawSlip() {
     if (!E.ready) { M.innerHTML = '<div class="ld">読み込んでいます…</div>'; const me = E; if (!await prep() || E !== me) return; if (plus && plus.id === E.id && E.tab === 'est') addWhy(); }
     const d = cur(), v = d.v, j = job(), T = [['est', '見積書'], ['work', '作業指示書'], ['inv', '請求書']], tg = k => { const x = E[k]; return !x ? '' : x.src === 'saved' ? '<i>済</i>' : x.src === 'draft' ? '<i>書きかけ</i>' : ''; }, w = E.tab === 'work';
-    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${E.tab === 'est' && !v.cars ? '<button type="button" class="bt gold" data-cg="b" id="cgb"></button>' : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
+    M.innerHTML = `<div class="slip"><div class="sh"><button type="button" class="bt sm bk" data-s="back">← もどる</button><div class="id" id="sid"></div><div class="ft">${T.map(t => `<button type="button" data-s="tab" data-t="${t[0]}" class="${E.tab === t[0] ? 'on' : ''}">${t[1]}${tg(t[0])}</button>`).join('')}</div><span class="sp"></span><span class="ss" id="ss"></span><div class="ab">${E.tab === 'inv' && E.est && E.inv.src !== 'copy' && !v.cars ? '<button type="button" class="bt" data-s="copy">見積書から写し直す</button>' : ''}${E.tab === 'est' && !v.cars ? `<button type="button" class="bt gold" id="svb">車検証取り込み</button><button type="button" class="bt gold" data-cg="b" id="cgb"></button>` : ''}${w || v.cars ? '' : '<button type="button" class="bt" data-s="hold" title="Ctrl+S">一時保存</button>'}<button type="button" class="bt go" data-s="pdf">PDFで保存</button><button type="button" class="bt" data-s="print">印刷</button>${E.tab === 'inv' && E.id && j && did(j, '請求') ? '<button type="button" class="bt" data-s="pay">入金</button>' : ''}</div></div>
       ${w ? workView() : v.cars ? '<div class="wk"><div class="pv" id="pv"></div></div>' : `<div class="sbd"><div class="lf">${leftF(d)}</div><div class="md"><div class="wb">${WORDS.map(x => `<button type="button" data-wd="${x}" tabindex="-1">${x}</button>`).join('')}</div><div class="gd" id="gd"></div><div class="bm"><div class="fe" id="fe"></div><div class="to" id="to"></div></div></div><div class="rt"><div class="tb">${[['pv', 'プレビュー'], ['set', 'セット'], ['price', '料金表'], ['past', '履歴から写す']].map(x => `<button type="button" data-side="${x[0]}" class="${E.side === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="bo" id="bo"></div></div></div>`}</div>`;
-    head(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto();
+    head(); if (w || v.cars) return preview(true); grid(); fees(); total(); side(); if (!E.id && !E.shown && blank(v.no)) $('v_no').focus(); E.shown = 1; if (E.id && !E.cg) cgLook(); else cgAuto(); if (E.id && !E.sv) svSoon(.4);
   }
   function head() { const v = cur().v, c = theC(), e = $('sid'); if (!e) return; e.innerHTML = `${pl(v.no || (c && c.no) || '')}<div><div class="n1">${esc(v.car || (E.id ? '' : '新しい伝票'))}</div><div class="n2">${E.id ? esc(E.id) + '　' : ''}${esc(v.h ? sama(v.h, v.k) : '')}</div></div>`; const s = $('ss'), t = E.tab === 'work' ? '' : stText(cur()); s.textContent = t; s.classList.toggle('d', t === '未保存'); cgBtn(); }
   const fi = (k, l, v, o = {}) => `<label class="${o.area ? 'tp' : ''}" for="v_${k}">${l}</label>${o.s ? `<span class="sfx" data-s="${o.s}">` : ''}${o.area ? `<textarea class="fi" id="v_${k}" data-v="${k}">${esc(v[k])}</textarea>` : o.a ? `<select class="fi" id="v_${k}" data-v="${k}">${opt(o.a.includes(v[k]) ? o.a : o.a.concat(v[k]), v[k])}</select>` : `<input class="fi${o.n ? ' r n' : ''}" id="v_${k}" data-v="${k}" ${o.d ? 'type="date"' : ''} ${o.n ? 'inputmode="numeric"' : ''} value="${esc(o.n ? money(v[k]) : v[k])}" autocomplete="off" spellcheck="false">`}${o.s ? '</span>' : ''}`;
@@ -401,9 +401,50 @@
   M.addEventListener('click', e => { const b = E && e.target.closest('[data-cg]'); if (b) cgGo(b); });
   addEventListener('keydown', () => { cgT.k = Date.now(); }, true); // 書いている途中には入れない
   addEventListener('dragover', e => { if (E && E.ready && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); M.classList.add('drop'); clearTimeout(cgT.d); cgT.d = setTimeout(() => M.classList.remove('drop'), 300); } });
-  addEventListener('drop', e => { if (!E || !e.dataTransfer.files.length) return; e.preventDefault(); M.classList.remove('drop'); cgFile([...e.dataTransfer.files].find(x => /\.pdf$/i.test(x.name))); });
+  addEventListener('drop', e => { if (!E || !e.dataTransfer.files.length) return; e.preventDefault(); M.classList.remove('drop'); const F = [...e.dataTransfer.files], p = F.find(x => /\.pdf$/i.test(x.name)), g = F.find(x => /^image\//.test(x.type)); if (p ? /車検証|検査証/.test(p.name.normalize('NFC')) : g) svFile(p || g); else cgFile(p); });
   // コグニでPDFを保存して戻ってきたら、フォルダを見直す（Dropbox に上がるまで少しかかるので、30秒のあいだ何回か）
-  addEventListener('blur', () => { cgT.at = Date.now(); }); addEventListener('focus', () => { if (!E || !E.id || !E.cg || Date.now() - (cgT.at || 0) < 4000) return; cgT.splice(0).forEach(clearTimeout); const me = E; [0, 6, 15, 30].forEach(s => cgT.push(setTimeout(() => { if (E === me && me.tab !== 'work' && !document.hidden) cgLook(); }, s * 1000))); });
+  addEventListener('blur', () => { cgT.at = Date.now(); }); addEventListener('focus', () => { if (!E || !E.id || !E.cg || Date.now() - (cgT.at || 0) < 4000) return; cgT.splice(0).forEach(clearTimeout); const me = E; [0, 6, 15, 30].forEach(s => cgT.push(setTimeout(() => { if (E === me && me.tab !== 'work' && !document.hidden) cgLook(); }, s * 1000))); if (!E.sv || !E.sv.r.o) svSoon(4); });
+
+  // ===== 車検証取り込み: 車のフォルダに入れた写真やPDFの車検証を読んで、車の情報の欄に入れる =====
+  // E.sv = {r: スクリプトの carDoc が返したもの, at: 見た時刻}
+  const svT = {}, svNo = s => nk(s).replace(/[-・･.]/g, '').replace(/([^\d])0+(\d+)$/, '$1$2'), svDue = v => ['fr', 'vin', 'ty', 'ts', 'wt'].some(k => blank(v[k])) || !K.cls(v.no);
+  /** フォルダを見る。quick: 見積書を開いたときに、先に少しだけ見ておく */
+  function svLook(quick) {
+    const me = E; if (me.svp) return me.svp; return me.svp = send('carDoc', [me.id, null, quick ? 1 : 0]).then(r => { me.sv = {r, at: Date.now()}; return r; }).finally(() => { me.svp = null; });
+  }
+  const svBtn = t => { const b = $('svb'); if (b) { b.disabled = !!t; b.textContent = t || '車検証取り込み'; } };
+  function svSoon(s) { clearTimeout(svT.q); const me = E; svT.q = setTimeout(() => { if (E !== me || me.tab !== 'est' || !me.ready || document.hidden || me.svp || cur().v.cars || !svDue(cur().v)) return; svLook(1).catch(e => console.warn('車検証: ' + e.message)); }, s * 1000); }
+  async function svGo() {
+    const me = E; if (!me.id) return svPick(); svBtn('読み込んでいます…');
+    try { let r = me.svp && await me.svp.catch(() => null) || (me.sv && Date.now() - me.sv.at < 60000 ? me.sv.r : null); if (!r || !r.o) r = await svLook(); if (E !== me || me.tab !== 'est') return; if (r.o) svPut(r.o); else svWin(r); }
+    catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(); }
+  }
+  /** 書いてあることを欄に入れる。車検証から分からないもの（車名、電話）と、前の車検のときの走行距離は入れない */
+  function svPut(o) {
+    const v = cur().v, was = {...v}, raw = S(o.n).replace(/(\D)0+(\d+)$/, '$1$2'), area = /^\D/.test(raw), no = !raw || svNo(raw) === svNo(v.no) || (!area && K.cls(v.no) && tail(v.no) === tail(raw)) ? v.no : raw, c = cars.find(x => x.row && ((o.vin && nk(x.vin) === nk(o.vin)) || (area && svNo(x.no) === svNo(raw)))) || {}, h = c.c || o.u, l = h && blank(v.h) ? cli(h) || {c: h, k: '様', a: h === o.u ? o.a : ''} : null; // 台帳にある車なら、車名とお客様も台帳から
+    const set = {no, car: blank(v.car) ? c.m : '', fr: JSON.stringify(K.first(o.fr)) === JSON.stringify(K.first(v.fr)) ? v.fr : o.fr, vin: o.vin, ty: o.ty, ts: o.ts, rb: o.rb, wt: K.cargo(no) ? o.gw : o.wt, sk: o.sk, eco: K.hybrid(o.ty) && blank(v.eco) ? K.EKU[1] : '', ...(l ? {h: who(l.c), k: l.k || '様', z: l.z, a: l.a, tel: l.tel} : blank(v.a) && o.a && nk(o.u) === nk(v.h) ? {a: o.a} : {})};
+    Object.keys(set).forEach(k => { if (blank(set[k])) delete set[k]; }); const ch = Object.keys(set).filter(k => S(set[k]) !== S(was[k])), ng = [['no', '登録番号'], ['fr', '初度登録'], ['vin', '車台番号'], ['ty', '型式'], ['ts', '型式指定'], ['rb', '類別'], ['wt', '重量'], ['sk', '満了日']].filter(a => blank(set[a[0]]) && blank(v[a[0]])).map(a => a[1]); if (!/^\D/.test(S(set.no || v.no)) && !ng.includes('登録番号')) ng.unshift(K.cls(set.no || v.no) ? '登録番号の地名' : '登録番号');
+    if (o.sk) v.sv = {sk: o.sk}; setV(set); ch.forEach(k => { const e = document.querySelector(`.lf [data-v="${k}"]`); if (e) e.classList.add('svf'); }); retax(); if (ch.length) touch(); toast((ch.length ? '車検証を入れました' : '車検証と同じです') + (ng.length ? '。読めなかった欄: ' + ng.join('、') : ''), ng.length > 0 && 'w');
+  }
+  /** 一覧の窓: 車番の違う車検証しか無いとき、何台分もあるとき、見つからないとき */
+  function svWin(r) {
+    const me = E, w = document.createElement('div'); w.className = 'ov'; w.innerHTML = `<div class="wn cgw" role="dialog" aria-modal="true"><h2>車検証取り込み</h2><div class="l">${r.a.map((a, i) => `<section class="se cg"><header><b>${esc(a.o.n.replace(/(\D)0+(\d+)$/, '$1$2') || a.o.vin)}<small>${esc([a.o.u, a.o.sk && '満了日 ' + sl(a.o.sk), a.n].filter(Boolean).join('　'))}</small></b><span class="y"></span><button type="button" class="bt sm go" data-i="${i}">入れる</button></header></section>`).join('') || '<div class="none">この車のフォルダに、車検証が見つかりません</div>'}</div><div class="sv"><button type="button" class="bt" data-i="f">ファイルを選ぶ</button>${r.left ? '<button type="button" class="bt" data-i="m">もっと探す</button>' : ''}<span></span><button type="button" class="bt" data-i="q">とじる</button></div></div>`;
+    const end = () => { removeEventListener('keydown', key, true); w.remove(); }, key = e => { if (e.key === 'Escape' && !e.isComposing && !document.querySelector('.ov~.ov')) { e.stopPropagation(); end(); } };
+    w.onclick = e => { if (e.target === w) return end(); const b = e.target.closest('[data-i]'); if (!b) return; const i = b.dataset.i; end(); if (i === 'q' || E !== me) return; if (i === 'f') return svPick(); if (i === 'm') { me.sv = null; return svGo(); } svUse(r.a[i]); };
+    addEventListener('keydown', key, true); document.body.append(w); w.querySelector('.go,.bt').focus();
+  }
+  async function svUse(a) { const me = E, pn = tail(cur().v.no), n = tail(a.o.n); if (pn && n && pn !== n && !await ask(`この車検証は【${n}】の車です`, [['もどる', null], ['入れる', 1, 'go']])) return; if (E === me && me.tab === 'est') svPut(a.o); }
+  function svPick() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf,.pdf'; i.onchange = () => svFile(i.files[0]); i.click(); }
+  /** 手で選んだ・画面に落とした1枚。写真は小さくしてから送る */
+  async function svFile(x) {
+    if (!x || !E || !E.ready) return; if (E.tab !== 'est') tab('est'); const me = E; if (cur().v.cars) return; svBtn('読み込んでいます…');
+    try {
+      let b = x, t = 'application/pdf'; if (!/\.pdf$/i.test(x.name)) { let g; try { g = await createImageBitmap(x); } catch (e) { throw new Error('この写真は開けません'); } const k = Math.min(1, 2600 / Math.max(g.width, g.height)), c = document.createElement('canvas'); c.width = Math.round(g.width * k); c.height = Math.round(g.height * k); c.getContext('2d').drawImage(g, 0, 0, c.width, c.height); b = await new Promise(f => c.toBlob(f, t = 'image/jpeg', .88)); }
+      if (b.size > 8e6) throw new Error('ファイルが大きすぎます（8MBまで）'); const u = await new Promise((f, n) => { const r = new FileReader(); r.onload = () => f(r.result); r.onerror = () => n(new Error('ファイルを開けません')); r.readAsDataURL(b); }), r = await send('carDoc', [me.id, {t, b: u.slice(u.indexOf(',') + 1), n: x.name}]);
+      if (E !== me || me.tab !== 'est') return; if (r.a.length) await svUse(r.a[0]); else toast('車検証を読み取れませんでした', true);
+    } catch (e) { if (E === me) toast(e.message, true); } finally { svBtn(); }
+  }
+  M.addEventListener('click', e => { if (E && e.target.closest('#svb')) svGo(); });
 
   /** 「原因をさがす」で選んだ作業と部品を、見積書に入れる */
   function addWhy() {
