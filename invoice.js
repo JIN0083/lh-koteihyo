@@ -46,8 +46,8 @@
   const full = o => String(o.n || '').trim() + String(o.w || '').trim(); // 同じ作業かどうかは「名前＋修理方法」で見る
   /** n か月後の同じ日（その日がない月は月末） */
   const addM = (d, n) => { const a = d.split('-').map(Number), e = new Date(Date.UTC(a[0], a[1] - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(a[0], a[1] - 1 + n, Math.min(a[2], e))).toISOString().slice(0, 10); };
-  /** 見積書 → 請求書。日付だけ請求書用に直す（見積書の due は有効期限なので消す） */
-  const fromEst = (e, j, today) => ({...JSON.parse(JSON.stringify(e)), d: today, due: '', in: j.i || e.in, out: j.o || (j.dt || [])[5] || ''});
+  /** 見積書 → 請求書。日付だけ請求書用に直す（見積書の due は有効期限なので消す。車検の仕事では、車検証から入れた前の満了日も消す） */
+  const fromEst = (e, j, today) => ({...JSON.parse(JSON.stringify(e)), d: today, due: '', in: j.i || e.in, out: j.o || (j.dt || [])[5] || '', ...(e.sv && e.cat === '車検' && e.sk === e.sv.sk ? {sk: ''} : {})});
   /** 料金表の1件を明細や費用に足す。q: 数量（単位つきで空なら、あとで入れる印 u を付ける） */
   function put(v, it, q, rate) {
     q = String(q ?? '').trim(); const fee = {'課税の諸費用': 'tx', '税込の費用': 'ti', '非課税の諸費用': 'nt'}[it.t];
