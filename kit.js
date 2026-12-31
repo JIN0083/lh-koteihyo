@@ -61,14 +61,14 @@
   const grid = (P, y, w, cells) => { const h = 5.8, half = w / 2, lb = 21;
     cells.filter(c => c[1] || c[3]).forEach(c => { (c.length > 2 ? [[c[0], c[1], L, half], [c[2], c[3], L + half, half]] : [[c[0], c[1], L, w]]).forEach(b => { P.box(b[2], y, lb, h, SOFT); P.text(b[0], b[2] + 1.5, y + 4, 2.9, {c: SUB, w: lb - 2}); P.text(b[1], b[2] + lb + 1.8, y + 4.1, 3.4, {w: b[3] - lb - 3}); }); P.rule(L, y + h, w); y += h; });
     return y; };
-  const company = (P, co, x0, y, stamp) => {
+  const company = (P, co, x0, y, stamp, by) => { // by: 担当者（見積書だけ）
     const t = ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, co.reg ? '登録番号  ' + co.reg : ''].filter(Boolean), w = R - x0;
     if (stamp && co.sealImg) P.img(co.sealImg, R - 21, y - 5, 21, 21); // 社印は文字の下に敷く（文字が読めるように）
-    P.text(co.name, x0, y, 5, {b: 1, w: w}); y += 5.8; t.forEach(s => { P.text(s, x0, y, 3.1, {w: w}); y += 4.5; }); return y; };
+    P.text(co.name, x0, y, 5, {b: 1, w: w}); y += 5.8; t.forEach(s => { P.text(s, x0, y, 3.1, {w: w}); y += 4.5; }); if (by) { P.text('担当　' + by, x0, y + .5, 3.7, {b: 1, w: w}); y += 5; } return y; };
   const foot = P => P.pages.forEach((p, i) => { if (P.pages.length < 2) return; P.on(i); P.text((i + 1) + ' / ' + P.pages.length, 105, 293, 3, {al: 'center', c: '#777'}); });
 
-  /** 見積書・請求書 */
-  function slip(est, v, co, id, dpi) {
+  /** 見積書・請求書。by: 担当者。見積書の会社名の下に出す */
+  function slip(est, v, co, id, dpi, by) {
     if (v.cars) return window.LHInvoice.render(v, co, id, false).map(c => ({c, w: 210, h: 297})); // まとめ請求書は、アプリと同じ形
     const P = Paper(dpi), r = calc(v), name = est ? '見積書' : '請求書';
     P.page(); top(P, est ? '見　積　書' : '請　求　書', [['伝票No.', id], [est ? '見積日' : '請求日', jd(v.d)], [est ? '有効期限' : '支払期限', jd(v.due)]]);
@@ -77,7 +77,7 @@
     if (v.z) { P.text('〒' + v.z, L, y, 3.3); y += 4.6; } if (v.a) P.wrap(v.a, 92, 3.3).slice(0, 2).forEach(t => { P.text(t, L, y, 3.3); y += 4.6; }); if (v.tel) { P.text('TEL ' + v.tel, L, y, 3.3); y += 4.6; }
     y = grid(P, y, 94, [['車名', v.car], ['登録番号', v.no, '初度登録', v.fr], ['車台番号', v.vin, '型式', v.ty], ['型式指定番号', v.ts, '類別区分番号', v.rb], [cargo(v.no) ? '総重量' : '車両重量', kg(v), '走行距離', km(v)], ...(est ? [] : [['入庫日', jd(v.in), '納車日', jd(v.out)]]), ['車検満了日', jd(v.sk)]]);
     // 右: 自社と金額
-    let ry = company(P, co, 116, 34, !est) + 1.5; ry = Math.max(ry, 58);
+    let ry = company(P, co, 116, 34, !est, est && by) + 1.5; ry = Math.max(ry, 58);
     P.box(116, ry, 82, 22, SOFT); P.frame(116, ry, 82, 22); P.text(est ? 'お見積金額（税込）' : 'ご請求金額（税込）', 119, ry + 6.2, 3.6, {b: 1}); P.text('¥ ' + yen(r.pay) + ' -', R - 4, ry + 17.5, 10, {b: 1, al: 'right', w: 74}); ry += 22;
     y = Math.max(y, ry) + 4;
     // 明細

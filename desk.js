@@ -312,7 +312,7 @@
     const d = cur(); d.rev++; head(); total(); if (what !== 'keep') sideLater(); clearTimeout(bufT); const me = E, t = E.tab === 'inv' ? 'inv' : 'est'; bufT = setTimeout(() => { if (E === me && dirty()) store(BUF, {id: E.id, car: E.car, tab: t, v: pack(E[t].v), base: E[t].base, kind: E.kind, t: E.t, at: Date.now()}); }, 700);
   }
   const sideLater = () => { clearTimeout(pvT); pvT = setTimeout(() => { if (E && (E.side === 'pv' || E.tab === 'work')) preview(); }, 260); };
-  function pages(dpi) { const d = cur(), v = pack(d.v), j = job(); return E.tab === 'work' ? K.work(v, D.co, E.id, j || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, dt: []}, dpi) : K.slip(E.tab === 'est', v, D.co, E.id, dpi); }
+  function pages(dpi) { const d = cur(), v = pack(d.v), j = job(); return E.tab === 'work' ? K.work(v, D.co, E.id, j || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, dt: []}, dpi) : K.slip(E.tab === 'est', v, D.co, E.id, dpi, j ? j.t : E.t); }
   function preview() { const e = $('pv') || ($('bo') && ($('bo').innerHTML = '<div class="pv" id="pv"></div>', $('pv'))); if (!e) return; const w = Math.max(300, e.clientWidth), t = e.parentNode.scrollTop, p = pages(w * Math.max(1.6, devicePixelRatio || 1) / 210 * 25.4); e.replaceChildren(...p.map(x => x.c)); e.parentNode.scrollTop = t; }
   function side() {
     const e = $('bo'); if (!e) return; document.querySelectorAll('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === E.side)); if (E.side === 'pv') { e.innerHTML = '<div class="pv" id="pv"></div>'; return preview(); }
@@ -463,7 +463,7 @@
   const blankLine = () => ({k: '', n: '', w: '', q: '', p: '', h: '', l: ''});
   function move(i, d) { const L = cur().v.lines, n = i + d; if (n < 0 || i >= L.length || n >= L.length) return; [L[i], L[n]] = [L[n], L[i]]; E.cu = n; grid(); touch(); cell(n, 'n'); }
   const flash = b => { b.classList.add('ad'); const c = b.querySelector('.c'); if (c) c.textContent = '＋'; };
-  M.addEventListener('change', e => { if (!E) return; const t = e.target, j = job(); if (t.dataset.e) { const k = t.dataset.e; if (j) { j[k] = t.value; put('deskSet', [j.id, {[k]: t.value}]); } else E[k] = t.value; if (E.tab === 'work') sideLater(); } });
+  M.addEventListener('change', e => { if (!E) return; const t = e.target, j = job(); if (t.dataset.e) { const k = t.dataset.e; if (j) { j[k] = t.value; put('deskSet', [j.id, {[k]: t.value}]); } else E[k] = t.value; if (E.tab === 'work' || (E.tab === 'est' && k === 't')) sideLater(); } });
   function workView() {
     const j = job() || {t: E.t, g: E.kind ? [E.kind] : [], x: E.x, ie: '', ce: '', ct: '', oe: ''}, d = (k, l, x = '') => `<label for="e_${k}">${l}</label>${x ? '<span class="two">' : ''}<input class="fi" type="date" id="e_${k}" data-e="${k}" value="${esc(j[k])}" ${job() ? '' : 'disabled'}>${x}${x ? '</span>' : ''}`;
     return `<div class="sbd" style="grid-template-columns:318px 1fr"><div class="lf"><div class="fr"><label for="e_t">担当</label><select class="fi" id="e_t" data-e="t"><option></option>${opt(D.staff, j.t)}</select><span class="lb">区分</span><span class="tg" data-e="g">${D.kinds.map(x => `<button type="button" class="${j.g.includes(x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</span>${d('ie', '入庫予定')}${d('ce', '完成予定', `<input class="fi" type="time" data-e="ct" value="${esc(j.ct)}" ${job() ? '' : 'disabled'}>`)}${d('oe', '納車予定')}<label class="tp" for="e_x">指示・メモ</label><textarea class="fi" id="e_x" data-e="x" style="height:150px">${esc(j.x)}</textarea></div></div><div class="wk"><div class="pv" id="pv"></div></div></div>`;

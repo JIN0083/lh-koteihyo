@@ -83,7 +83,7 @@
   const INK = '#1a1a1a', GOLD = '#b8891f', SOFT = '#f6f1e3', LINE = '#c9c3b4';
   /** 社印の画像を読み込んでおく（画像は公開ページに置かず、管理表側から受け取る。読めなければ印なし） */
   const seal = co => new Promise(ok => { if (!co || !co.seal) return ok(co); const i = new Image(); i.onload = () => { co.sealImg = i; ok(co); }; i.onerror = () => ok(co); i.src = co.seal; });
-  function render(v, co, id, est) {
+  function render(v, co, id, est, by) { // by: 担当者。見積書の会社名の下に出す
     const r = calc(v), pages = [];
     let c, x;
     const font = (mm, b) => x.font = (b ? '700 ' : '400 ') + mm + 'px ' + F;
@@ -110,7 +110,7 @@
     if (v.a) wrap(v.a, 92, 3.6).slice(0, 2).forEach(t => { text(t, L, y, 3.6); y += 5; });
     y += 4; text(String(v.h || '').replace(/\s*(様|御中|殿)$/, '') + '  ' + v.k, L, y, 6, {b: 1, w: 94}); rule(L, y + 2, 94, INK, .3);
     text(est ? '下記の通りお見積り申し上げます。' : '下記の通りご請求申し上げます。', L, y + 8, 3.3);
-    const ci = ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, '登録番号  ' + co.reg].filter(Boolean), stamp = !est && co.sealImg;
+    const ci = ['〒' + co.zip + '  ' + co.addr, 'TEL ' + co.tel + (co.fax ? '　FAX ' + co.fax : ''), co.mail, '登録番号  ' + co.reg, est && by && '担当  ' + by].filter(Boolean), stamp = !est && co.sealImg;
     let ry = 31, cx0 = R, ca = 'right';
     if (stamp) { // 社印: 会社の情報を左でそろえ、その右に押す（長くて重なるときも、文字は印の上に描いて読めるように）
       font(5, 1); let w = x.measureText(co.name).width; font(3.3); ci.forEach(t => w = Math.max(w, x.measureText(t).width)); cx0 = Math.max(R - 23 - w, L + 97); ca = 'left'; x.drawImage(stamp, R - 21, 29.5, 21, 21); }
@@ -318,7 +318,7 @@
     else return; st.dirty = true; st.warn = false; st.okLack = 0; total(); }
   function preview() { const r = calc(st.v); if (r.err) return X.toast(r.err, true); if (!st.v.h.trim()) return X.toast('宛名を入れてください', true); if (!st.v.d) return X.toast(st.est ? '見積日を入れてください' : '請求日を入れてください', true); if (r.pay <= 0) return X.toast('金額を入れてください', true);
     const k = !st.est && !st.okLack && lack(st.v); if (k) { st.okLack = 1; needQ(); return X.toast('「' + k[3] + '」が空です。このままでよければ、もう一度「確認」', true); } // 請求書だけ、入れ忘れを1回だけ知らせる
-    st.pages = render(st.v, st.co, X.job.id, st.est); st.view = 'pv'; el.scrollTop = 0;
+    st.pages = render(st.v, st.co, X.job.id, st.est, X.job.t); st.view = 'pv'; el.scrollTop = 0;
     el.innerHTML = `<div class="in"><div class="ih"><h2>${W()} ${e_(X.job.id)}</h2><button class="b sm" data-x="edit">直す</button></div><div class="pv" style="margin-top:12px">${st.pages.map((p, i) => `<img alt="${W()} ${i + 1}ページ目" src="${p.toDataURL('image/jpeg', .8)}">`).join('')}</div>
     ${st.est ? '' : `<label class="ck"><input type="checkbox" data-x="mark"${st.mark ? ' checked' : ''}> 進捗を「請求」まで進める</label>`}</div>
     <div class="bar2"><div><div class="tot"><b>¥${yen(r.pay)}</b></div><button class="b go" data-x="save" style="flex:none">PDFで保存</button></div></div>`; }
