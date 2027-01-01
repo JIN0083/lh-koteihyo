@@ -1,5 +1,5 @@
 // LH管理システム（携帯。index.html）・（株）ライヴヘリテージ管理システム（desk.html） — 画面だけを保存。データ（Apps Script へのPOST）は保存しない
-const CACHE = 'lh-koteihyo-v49', LIB = 'lh-pdfjs-6.5.438'; // LIB: コグニのPDFを読む部品（vendor/）。使ったときに1回だけ取って、版が変わるまで残す
+const CACHE = 'lh-koteihyo-v50', LIB = 'lh-pdfjs-6.5.438'; // LIB: コグニのPDFを読む部品（vendor/）。使ったときに1回だけ取って、版が変わるまで残す
 const SHELL = ['./', 'invoice.js', 'book.js', 'manifest.webmanifest', 'desk.html', 'kit.js', 'undo.js', 'grid.js', 'price.js', 'ledger.js', 'pics.js', 'why.js', 'cogni.js', 'scan.js', 'desk.js', 'desk.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'}))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== LIB).map(k => caches.delete(k))))); self.clients.claim(); });
