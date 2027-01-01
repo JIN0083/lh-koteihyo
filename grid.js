@@ -106,11 +106,12 @@ window.LHGrid = X => {
   }
   X.IS.any = () => true;
   const box = on => `<i class="bx${on ? ' on' : ''}"></i>`;
+  const my = d => d ? (d.slice(0, 4) === G.y ? '' : d.slice(2, 4) + '/') + +d.slice(5, 7) + '/' + +d.slice(8, 10) : ''; // 表の年の日付には年を書かない（年をまたいでも、列の幅に入る）
   function td(j, c, i) {
     const f = i < 5 ? ' fx x' + i : '', paid = j.ck; let s = '', h = '', cl = c.t; const v = c.t === 'p' || c.k === 'id' ? '' : get(j, c.k);
-    if (c.t === 'd') h = v === '1' ? '●' : esc(md(v)); else if (c.t === 'b') h = box(v); else if (c.k === 'y') h = v === '' ? '' : Number(v).toLocaleString('ja-JP'); else if (c.t === 'g') h = (j.g || []).map(x => `<b class="kb k${D().kinds.indexOf(x)}">${esc(x)}</b>`).join('');
+    if (c.t === 'd') { h = v === '1' ? '●' : esc(my(v)); if (h.length > 6) cl += ' yy'; } else if (c.t === 'b') h = box(v); else if (c.k === 'y') h = v === '' ? '' : Number(v).toLocaleString('ja-JP'); else if (c.t === 'g') h = (j.g || []).map(x => `<b class="kb k${D().kinds.indexOf(x)}">${esc(x)}</b>`).join('');
     else if (c.t === 't') { h = esc(v); const b = tc(v); if (b && !paid) s = `background-color:${b};color:#111`; } else if (c.k === 'id') h = !isT(j.id) ? esc(j.id) : empty(j) ? '' : named(j) && !stuck[j.id] ? '…' : '<s>未保存</s>';
-    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(X.stage(j))}<small>${esc(md(j.dt[n]))}</small>`; if (!paid) { s = `--c:${SC[st]};background-color:${SC[st]};color:#111`; cl += ' mt'; } } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : (c.k === 'q' && v && !isT(j.id) ? X.why.btn(j.id) : '') + esc(v), cl += c.k === 'q' && v && !isT(j.id) ? ' lg qq' : LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
+    else if (c.t === 'p') { const n = j.k.lastIndexOf('1'); if (n >= 0) { const st = D().steps[n]; h = `<span class="pb" style="--n:${n + 1}"></span>${esc(X.stage(j))}<small>${esc(my(j.dt[n]))}</small>`; if (!paid) { s = `--c:${SC[st]};background-color:${SC[st]};color:#111`; cl += ' mt'; } } } else h = c.k === 'x' && bare(j) ? '<button type="button" class="rm" tabindex="-1">この行を消す</button>' : (c.k === 'q' && v && !isT(j.id) ? X.why.btn(j.id) : '') + esc(v), cl += c.k === 'q' && v && !isT(j.id) ? ' lg qq' : LONG[c.k] ? ' lg' : c.k === 'n' ? ' ct' : '';
     return `<td class="${cl}${f}"${s ? ` style="${s}"` : ''}${LONG[c.k] && v.length > 9 ? ` title="${esc(v)}"` : ''}>${h}</td>`;
   }
   const line = j => C.map((c, i) => td(j, c, i)).join(''), cls = j => (j.ck ? 'pd' : '') + (isT(j.id) ? ' nw' : '');
